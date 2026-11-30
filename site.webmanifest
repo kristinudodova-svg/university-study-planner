@@ -1,19 +1,15 @@
 {
-  "name": "Лунный планнер — расписание и учёба",
-  "short_name": "Лунный планнер",
-  "description": "Расписание занятий, дисциплины, сессия и учебные материалы",
+  "name": "Лунный планнер",
+  "short_name": "Планнер",
+  "description": "Расписание занятий, дисциплины, сессия, оценки и учебные файлы",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#d8d1e0",
+  "orientation": "portrait-primary",
+  "background_color": "#dce1e8",
   "theme_color": "#aaa3ca",
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
 }
