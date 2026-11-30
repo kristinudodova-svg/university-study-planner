@@ -1,14 +1,271 @@
-const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];const $=s=>document.querySelector(s);let state=JSON.parse(localStorage.getItem('studyPlanner')||'null')||{pairs:[],subjects:[],sessions:[],week:1};const save=()=>localStorage.setItem('studyPlanner',JSON.stringify(state));const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt','>':'&gt','"':'&quot',"'":'&#39'}[c]);DAYS.forEach(d=>$('#pairDay').add(new Option(d,DAYS.indexOf(d))));
-function subject(name){return state.subjects.find(s=>s.name.toLowerCase()===(name||'').toLowerCase())}function renderNames(){ $('#names').innerHTML=state.subjects.map(s=>`<option value="${esc(s.name)}">`).join('') }
-function renderSchedule(){let h='';for(let d=0;d<7;d++){h+=`<div class="day"><strong>${DAYS[d]}</strong>`;for(let n=1;n<=6;n++){const p=state.pairs.find(p=>p.week==state.week&&p.day==d&&p.number==n);h+=`<div class="slot ${p?'':'empty'}" data-day="${d}" data-num="${n}">${p?`<div class="cardpair" style="border-color:${subject(p.name)?.color||'#7467d9'}"><b>${esc(p.name)}</b><span>${p.start||''} ${p.end?'– '+p.end:''}</span><span>${esc(p.room||'')}</span><span>${esc(p.type)}</span></div>`:''}</div>`}h+='</div>'}$('#grid').innerHTML=h;document.querySelectorAll('.slot').forEach(s=>s.onclick=()=>openPair(s.dataset.day,s.dataset.num));$('#names').innerHTML=state.subjects.map(s=>`<option value="${esc(s.name)}">`).join('');document.querySelectorAll('.week').forEach(b=>b.classList.toggle('active',b.dataset.week==state.week))}
-function openPair(day,num){const p=state.pairs.find(p=>p.week==state.week&&p.day==day&&p.number==num);$('#pairId').value=p?.id||'';$('#pairDay').value=p?.day??day;$('#pairWeek').value=p?.week??state.week;$('#pairNum').value=p?.number??num;$('#pairName').value=p?.name||'';$('#pairStart').value=p?.start||'';$('#pairEnd').value=p?.end||'';$('#pairRoom').value=p?.room||'';$('#pairType').value=p?.type||'Лекция';$('#pairModal').showModal()}
-$('#pairForm').onsubmit=e=>{e.preventDefault();if(!$('#pairName').value.trim())return;const id=$('#pairId').value||crypto.randomUUID(),item={id,day:+$('#pairDay').value,week:+$('#pairWeek').value,number:+$('#pairNum').value,name:$('#pairName').value.trim(),start:$('#pairStart').value,end:$('#pairEnd').value,room:$('#pairRoom').value.trim(),type:$('#pairType').value};state.pairs=state.pairs.filter(p=>!(p.week==item.week&&p.day==item.day&&p.number==item.number)&&p.id!=id);state.pairs.push(item);state.week=item.week;save();$('#pairModal').close();renderSchedule()};
-function renderSubjects(){ $('#subjectsGrid').innerHTML=state.subjects.map(s=>{const g=s.grades||[],avg=g.length?Math.round(g.reduce((a,x)=>a+Number(x.score),0)/g.length):null;return `<article class="subject-card"><h3><span style="color:${s.color}">●</span> ${esc(s.name)}</h3><p>${esc(s.teacher||'Преподаватель не указан')}</p><span class="badge">${avg?'Средний балл: '+avg:'Нет оценок'}</span><div class="subject-actions"><button class="small" onclick="detail('${s.id}')">Материалы и оценки</button><button class="small" onclick="editSubject('${s.id}')">✎</button><button class="small danger" onclick="removeSubject('${s.id}')">×</button></div></article>`}).join('')||'<p>Дисциплин пока нет</p>' }
-function editSubject(id=''){const s=state.subjects.find(x=>x.id==id);$('#subjectId').value=id;$('#subjectName').value=s?.name||'';$('#subjectTeacher').value=s?.teacher||'';$('#subjectColor').value=s?.color||'#7467d9';$('#subjectModal').showModal()}window.editSubject=editSubject;
-$('#subjectForm').onsubmit=e=>{e.preventDefault();const id=$('#subjectId').value||crypto.randomUUID(),old=state.subjects.find(s=>s.id==id),item={id,name:$('#subjectName').value.trim(),teacher:$('#subjectTeacher').value.trim(),color:$('#subjectColor').value,grades:old?.grades||[],files:old?.files||[]};if(!item.name)return;state.subjects=state.subjects.filter(s=>s.id!=id);state.subjects.push(item);save();$('#subjectModal').close();renderSubjects();renderSchedule()};window.removeSubject=id=>{if(confirm('Удалить дисциплину?')){state.subjects=state.subjects.filter(s=>s.id!=id);save();renderSubjects();renderSchedule()}};
-let current='';function detail(id){current=id;const s=state.subjects.find(x=>x.id==id);$('#detailTitle').textContent=s.name;renderDetail();$('#detailModal').showModal()}window.detail=detail;
-function renderDetail(){const s=state.subjects.find(x=>x.id==current);$('#detailContent').innerHTML=`<div class="detail-section"><h3>Оценки</h3>${(s.grades||[]).map((g,i)=>`<div class="grade-row"><input value="${esc(g.title)}" onchange="grade(${i},'title',this.value)"><input class="check" type="number" min="0" max="100" value="${g.score}" onchange="grade(${i},'score',this.value)"><button class="small danger" onclick="delGrade(${i})">×</button></div>`).join('')}<button class="small" onclick="addGrade()">＋ Добавить оценку</button></div><div class="detail-section"><h3>Лабы, практики и отчёты</h3>${(s.files||[]).map((f,i)=>`<div class="file-row ${f.submitted?'submitted':''}"><label><input class="check" type="checkbox" ${f.submitted?'checked':''} onchange="toggleFile(${i},this.checked)"><span class="${f.submitted?'submitted-name':''}">${esc(f.name)}</span></label><a href="${f.data}" download="${esc(f.name)}">Скачать</a><button class="small danger" onclick="delFile(${i})">×</button></div>`).join('')||'<p>Файлов пока нет</p>'}<label>Загрузить файл<input type="file" multiple onchange="uploadFiles(this.files)"></label></div>`}
-window.addGrade=()=>{const s=state.subjects.find(x=>x.id==current);s.grades=s.grades||[];s.grades.push({title:'Работа',score:0});save();renderDetail();renderSubjects()};window.grade=(i,k,v)=>{const s=state.subjects.find(x=>x.id==current);s.grades[i][k]=k=='score'?Number(v):v;save();renderSubjects()};window.delGrade=i=>{const s=state.subjects.find(x=>x.id==current);s.grades.splice(i,1);save();renderDetail();renderSubjects()};window.toggleFile=(i,v)=>{const s=state.subjects.find(x=>x.id==current);s.files[i].submitted=v;save();renderDetail()};window.delFile=i=>{const s=state.subjects.find(x=>x.id==current);s.files.splice(i,1);save();renderDetail()};window.uploadFiles=async files=>{const s=state.subjects.find(x=>x.id==current);s.files=s.files||[];for(const file of [...files]){const data=await new Promise(r=>{const reader=new FileReader;reader.onload=()=>r(reader.result);reader.readAsDataURL(file)});s.files.push({name:file.name,data,submitted:false,type:file.type})}save();renderDetail()};
-function renderSessions(){const list=[...state.sessions].sort((a,b)=>(a.date||'').localeCompare(b.date||''));$('#sessions').innerHTML=list.map(s=>{const d=s.date?new Date(s.date+'T12:00'):null;return `<article class="session-card"><div><b>${d?d.getDate():''}</b><br><small>${d?d.toLocaleDateString('ru-RU',{month:'short'}):'—'}</small></div><div><h3>${esc(s.name)}</h3><p>${esc(s.time||'Время не указано')} · ${esc(s.room||'Аудитория не указана')}<br>${esc(s.notes||'')}</p></div><span class="badge">${esc(s.type)}</span><button class="small" onclick="editSession('${s.id}')">✎</button><button class="small danger" onclick="removeSession('${s.id}')">×</button></article>`}).join('')||'<p>Записей пока нет</p>'}
-window.editSession=id=>{const s=state.sessions.find(x=>x.id==id);$('#sessionId').value=id||'';$('#sessionName').value=s?.name||'';$('#sessionType').value=s?.type||'Экзамен';$('#sessionDate').value=s?.date||'';$('#sessionTime').value=s?.time||'';$('#sessionRoom').value=s?.room||'';$('#sessionNotes').value=s?.notes||'';$('#sessionModal').showModal()};$('#sessionForm').onsubmit=e=>{e.preventDefault();const id=$('#sessionId').value||crypto.randomUUID(),item={id,name:$('#sessionName').value.trim(),type:$('#sessionType').value,date:$('#sessionDate').value,time:$('#sessionTime').value,room:$('#sessionRoom').value.trim(),notes:$('#sessionNotes').value.trim()};if(!item.name)return;state.sessions=state.sessions.filter(s=>s.id!=id);state.sessions.push(item);save();$('#sessionModal').close();renderSessions()};window.removeSession=id=>{if(confirm('Удалить запись?')){state.sessions=state.sessions.filter(s=>s.id!=id);save();renderSessions()}};
-document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));$('#'+b.dataset.tab).classList.add('active');$('#title').textContent={schedule:'Расписание',subjects:'Дисциплины',session:'Сессия'}[b.dataset.tab]});document.querySelector('.weeks').onclick=e=>{if(e.target.dataset.week){state.week=+e.target.dataset.week;save();renderSchedule()}};$('#addPair').onclick=()=>openPair(0,1);$('#addSubject').onclick=()=>editSubject();$('#addSession').onclick=()=>editSession();document.querySelectorAll('.cancel').forEach(b=>b.onclick=()=>b.closest('dialog')?.close());$('#closeDetail').onclick=()=>$('#detailModal').close();$('#theme').onclick=()=>{document.body.classList.toggle('dark');save()};if(localStorage.studyTheme=='dark')document.body.classList.add('dark');renderNames();renderSchedule();renderSubjects();renderSessions();
+const DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+const $ = (selector) => document.querySelector(selector);
+const storageKey = 'studyPlanner';
+let state;
+
+try {
+  state = JSON.parse(localStorage.getItem(storageKey) || 'null');
+} catch {
+  state = null;
+}
+if (!state || typeof state !== 'object') state = {};
+state.pairs ||= [];
+state.subjects ||= [];
+state.sessions ||= [];
+state.week ||= 1;
+
+const save = () => localStorage.setItem(storageKey, JSON.stringify(state));
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const newId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const findSubject = (name) => state.subjects.find((item) => item.name.toLowerCase() === String(name || '').toLowerCase());
+
+DAYS.forEach((day, index) => $('#pairDay').add(new Option(day, index)));
+
+function renderNames() {
+  $('#names').innerHTML = state.subjects.map((item) => `<option value="${esc(item.name)}">`).join('');
+}
+
+function renderSchedule() {
+  const columns = DAYS.map((day, dayIndex) => {
+    const slots = Array.from({ length: 6 }, (_, index) => {
+      const number = index + 1;
+      const pair = state.pairs.find((item) => Number(item.week) === Number(state.week)
+        && Number(item.day) === dayIndex && Number(item.number) === number);
+      const content = pair ? `<div class="cardpair" style="border-color:${esc(findSubject(pair.name)?.color || '#7467d9')}">
+        <b>${esc(pair.name)}</b><span>${esc(pair.start || '')}${pair.end ? ` – ${esc(pair.end)}` : ''}</span>
+        <span>${esc(pair.room || '')}</span><span>${esc(pair.type || '')}</span></div>` : '';
+      return `<div class="slot ${pair ? '' : 'empty'}" data-day="${dayIndex}" data-num="${number}" title="${pair ? 'Редактировать пару' : 'Добавить пару'}">${content}</div>`;
+    }).join('');
+    return `<div class="day"><strong>${day}</strong>${slots}</div>`;
+  }).join('');
+  $('#grid').innerHTML = columns;
+  $('#grid').querySelectorAll('.slot').forEach((slot) => {
+    slot.addEventListener('click', () => openPair(Number(slot.dataset.day), Number(slot.dataset.num)));
+  });
+  document.querySelectorAll('.week').forEach((button) => {
+    button.classList.toggle('active', Number(button.dataset.week) === Number(state.week));
+  });
+  renderNames();
+}
+
+function openPair(day, number) {
+  const pair = state.pairs.find((item) => Number(item.week) === Number(state.week)
+    && Number(item.day) === Number(day) && Number(item.number) === Number(number));
+  $('#pairId').value = pair?.id || '';
+  $('#pairDay').value = pair?.day ?? day;
+  $('#pairWeek').value = pair?.week ?? state.week;
+  $('#pairNum').value = pair?.number ?? number;
+  $('#pairName').value = pair?.name || '';
+  $('#pairStart').value = pair?.start || '';
+  $('#pairEnd').value = pair?.end || '';
+  $('#pairRoom').value = pair?.room || '';
+  $('#pairType').value = pair?.type || 'Лекция';
+  $('#pairModal').showModal();
+}
+
+$('#pairForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('#pairName').value.trim();
+  if (!name) return;
+  const id = $('#pairId').value || newId();
+  const item = {
+    id, day: Number($('#pairDay').value), week: Number($('#pairWeek').value),
+    number: Number($('#pairNum').value), name,
+    start: $('#pairStart').value, end: $('#pairEnd').value,
+    room: $('#pairRoom').value.trim(), type: $('#pairType').value
+  };
+  state.pairs = state.pairs.filter((pair) => pair.id !== id && !(Number(pair.week) === item.week
+    && Number(pair.day) === item.day && Number(pair.number) === item.number));
+  state.pairs.push(item);
+  state.week = item.week;
+  save();
+  $('#pairModal').close();
+  renderSchedule();
+});
+
+function renderSubjects() {
+  $('#subjectsGrid').innerHTML = state.subjects.map((item) => {
+    const grades = item.grades || [];
+    const average = grades.length ? Math.round(grades.reduce((sum, grade) => sum + Number(grade.score || 0), 0) / grades.length) : null;
+    return `<article class="subject-card"><h3><span style="color:${esc(item.color || '#7467d9')}">●</span> ${esc(item.name)}</h3>
+      <p>${esc(item.teacher || 'Преподаватель не указан')}</p><span class="badge">${average === null ? 'Нет оценок' : `Средний балл: ${average}`}</span>
+      <div class="subject-actions"><button class="small" data-action="detail" data-id="${esc(item.id)}">Материалы и оценки</button>
+      <button class="small" data-action="edit-subject" data-id="${esc(item.id)}" aria-label="Изменить дисциплину">✎</button>
+      <button class="small danger" data-action="delete-subject" data-id="${esc(item.id)}" aria-label="Удалить дисциплину">×</button></div></article>`;
+  }).join('') || '<p>Дисциплин пока нет</p>';
+  renderNames();
+}
+
+function editSubject(id = '') {
+  const item = state.subjects.find((subject) => subject.id === id);
+  $('#subjectId').value = id;
+  $('#subjectName').value = item?.name || '';
+  $('#subjectTeacher').value = item?.teacher || '';
+  $('#subjectColor').value = item?.color || '#7467d9';
+  $('#subjectModal').showModal();
+}
+window.editSubject = editSubject;
+
+$('#subjectForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('#subjectName').value.trim();
+  if (!name) return;
+  const id = $('#subjectId').value || newId();
+  const previous = state.subjects.find((item) => item.id === id);
+  const item = {
+    id, name, teacher: $('#subjectTeacher').value.trim(), color: $('#subjectColor').value,
+    grades: previous?.grades || [], files: previous?.files || []
+  };
+  state.subjects = state.subjects.filter((subject) => subject.id !== id);
+  state.subjects.push(item);
+  save();
+  $('#subjectModal').close();
+  renderSubjects();
+  renderSchedule();
+});
+
+$('#subjectsGrid').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const { action, id } = button.dataset;
+  if (action === 'detail') showDetail(id);
+  if (action === 'edit-subject') editSubject(id);
+  if (action === 'delete-subject' && confirm('Удалить дисциплину?')) {
+    state.subjects = state.subjects.filter((item) => item.id !== id);
+    save(); renderSubjects(); renderSchedule();
+  }
+});
+
+let currentSubjectId = '';
+function showDetail(id) {
+  const item = state.subjects.find((subject) => subject.id === id);
+  if (!item) return;
+  currentSubjectId = id;
+  $('#detailTitle').textContent = item.name;
+  renderDetail();
+  $('#detailModal').showModal();
+}
+window.detail = showDetail;
+
+function renderDetail() {
+  const item = state.subjects.find((subject) => subject.id === currentSubjectId);
+  if (!item) return;
+  item.grades ||= [];
+  item.files ||= [];
+  const grades = item.grades.map((grade, index) => `<div class="grade-row">
+    <input aria-label="Название оценки" value="${esc(grade.title)}" data-grade-title="${index}">
+    <input aria-label="Балл" class="check" type="number" min="0" max="100" value="${Number(grade.score) || 0}" data-grade-score="${index}">
+    <button class="small danger" data-remove-grade="${index}" aria-label="Удалить оценку">×</button></div>`).join('');
+  const files = item.files.map((file, index) => `<div class="file-row ${file.submitted ? 'submitted' : ''}">
+    <label><input class="check" type="checkbox" data-file-submitted="${index}" ${file.submitted ? 'checked' : ''}>
+    <span class="${file.submitted ? 'submitted-name' : ''}">${esc(file.name)}</span></label>
+    <a href="${file.data}" download="${esc(file.name)}">Скачать</a>
+    <button class="small danger" data-remove-file="${index}" aria-label="Удалить файл">×</button></div>`).join('');
+  $('#detailContent').innerHTML = `<div class="detail-section"><h3>Оценки</h3>${grades}<button class="small" id="addGrade">＋ Добавить оценку</button></div>
+    <div class="detail-section"><h3>Лабы, практики и отчёты</h3>
+    <p>Поставьте галочку рядом с работой, чтобы отметить её как сданную.</p>${files || '<p>Файлов пока нет</p>'}
+    <label>Загрузить файл<input id="uploadFiles" type="file" multiple></label></div>`;
+  $('#addGrade').addEventListener('click', () => {
+    item.grades.push({ title: 'Работа', score: 0 }); save(); renderDetail(); renderSubjects();
+  });
+  $('#detailContent').querySelectorAll('[data-grade-title]').forEach((input) => input.addEventListener('change', () => {
+    item.grades[Number(input.dataset.gradeTitle)].title = input.value; save();
+  }));
+  $('#detailContent').querySelectorAll('[data-grade-score]').forEach((input) => input.addEventListener('change', () => {
+    item.grades[Number(input.dataset.gradeScore)].score = Number(input.value); save(); renderSubjects();
+  }));
+  $('#detailContent').querySelectorAll('[data-file-submitted]').forEach((input) => input.addEventListener('change', () => {
+    item.files[Number(input.dataset.fileSubmitted)].submitted = input.checked; save(); renderDetail();
+  }));
+  $('#detailContent').querySelectorAll('[data-remove-grade]').forEach((button) => button.addEventListener('click', () => {
+    item.grades.splice(Number(button.dataset.removeGrade), 1); save(); renderDetail(); renderSubjects();
+  }));
+  $('#detailContent').querySelectorAll('[data-remove-file]').forEach((button) => button.addEventListener('click', () => {
+    item.files.splice(Number(button.dataset.removeFile), 1); save(); renderDetail();
+  }));
+  $('#uploadFiles').addEventListener('change', async (event) => {
+    for (const file of event.target.files) {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      item.files.push({ name: file.name, data, submitted: false });
+    }
+    save(); renderDetail();
+  });
+}
+
+function renderSessions() {
+  const list = [...state.sessions].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  $('#sessions').innerHTML = list.map((item) => {
+    const date = item.date ? new Date(`${item.date}T12:00:00`) : null;
+    return `<article class="session-card"><div><b>${date ? date.getDate() : '—'}</b><br><small>${date ? date.toLocaleDateString('ru-RU', { month: 'short' }) : ''}</small></div>
+      <div><h3>${esc(item.name)}</h3><p>${esc(item.time || 'Время не указано')} · ${esc(item.room || 'Аудитория не указана')}<br>${esc(item.notes || '')}</p></div>
+      <span class="badge">${esc(item.type)}</span><button class="small" data-edit-session="${esc(item.id)}" aria-label="Изменить запись">✎</button>
+      <button class="small danger" data-delete-session="${esc(item.id)}" aria-label="Удалить запись">×</button></article>`;
+  }).join('') || '<p>Записей пока нет</p>';
+}
+
+window.editSession = (id = '') => {
+  const item = state.sessions.find((session) => session.id === id);
+  $('#sessionId').value = id;
+  $('#sessionName').value = item?.name || '';
+  $('#sessionType').value = item?.type || 'Экзамен';
+  $('#sessionDate').value = item?.date || '';
+  $('#sessionTime').value = item?.time || '';
+  $('#sessionRoom').value = item?.room || '';
+  $('#sessionNotes').value = item?.notes || '';
+  $('#sessionModal').showModal();
+};
+
+$('#sessionForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const name = $('#sessionName').value.trim();
+  if (!name) return;
+  const id = $('#sessionId').value || newId();
+  const item = {
+    id, name, type: $('#sessionType').value, date: $('#sessionDate').value,
+    time: $('#sessionTime').value, room: $('#sessionRoom').value.trim(), notes: $('#sessionNotes').value.trim()
+  };
+  state.sessions = state.sessions.filter((session) => session.id !== id);
+  state.sessions.push(item);
+  save(); $('#sessionModal').close(); renderSessions();
+});
+
+$('#sessions').addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-edit-session]');
+  const remove = event.target.closest('[data-delete-session]');
+  if (edit) window.editSession(edit.dataset.editSession);
+  if (remove && confirm('Удалить запись?')) {
+    state.sessions = state.sessions.filter((item) => item.id !== remove.dataset.deleteSession);
+    save(); renderSessions();
+  }
+});
+
+document.querySelectorAll('.nav').forEach((button) => button.addEventListener('click', () => {
+  document.querySelectorAll('.nav').forEach((item) => item.classList.toggle('active', item === button));
+  document.querySelectorAll('.tab').forEach((item) => item.classList.toggle('active', item.id === button.dataset.tab));
+  $('#title').textContent = { schedule: 'Расписание', subjects: 'Дисциплины', session: 'Сессия' }[button.dataset.tab];
+}));
+$('.weeks').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-week]');
+  if (!button) return;
+  state.week = Number(button.dataset.week); save(); renderSchedule();
+});
+$('#addPair').addEventListener('click', () => openPair(0, 1));
+$('#addSubject').addEventListener('click', () => editSubject());
+$('#addSession').addEventListener('click', () => window.editSession());
+document.querySelectorAll('.cancel').forEach((button) => button.addEventListener('click', () => button.closest('dialog')?.close()));
+$('#theme').addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('studyTheme', document.body.classList.contains('dark') ? 'dark' : 'light');
+});
+if (localStorage.getItem('studyTheme') === 'dark') document.body.classList.add('dark');
+
+renderSchedule();
+renderSubjects();
+renderSessions();
