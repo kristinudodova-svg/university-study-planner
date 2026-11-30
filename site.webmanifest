@@ -1,15 +1,1 @@
-{
-  "name": "Лунный планнер",
-  "short_name": "Планнер",
-  "description": "Расписание занятий, дисциплины, сессия, оценки и учебные файлы",
-  "lang": "ru",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#dce1e8",
-  "theme_color": "#aaa3ca",
-  "icons": [
-    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
-  ]
-}
+{"name":"Учебный штаб","short_name":"Учебный штаб","description":"Расписание и сессия в ретро-комиксном стиле","lang":"ru","start_url":"./","scope":"./","display":"standalone","orientation":"portrait-primary","background_color":"#f7edcf","theme_color":"#ffd83d","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
