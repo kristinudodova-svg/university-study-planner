@@ -1,1 +1,20 @@
-{"name":"Учебный штаб","short_name":"Учебный штаб","description":"Расписание, дисциплины и сессия в приглушённом фиолетово-розовом ретро-комиксном стиле","lang":"ru","start_url":"./?v=11","scope":"./","display":"standalone","orientation":"portrait-primary","background_color":"#eee5e9","theme_color":"#c9adc1","icons":[{"src":"icon.svg?v=11","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "Учебный штаб",
+  "short_name": "Учебный штаб",
+  "description": "Расписание, дисциплины и сессия в приглушённом фиолетово-розовом ретро-комиксном стиле",
+  "lang": "ru",
+  "start_url": "./?v=15",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#eee5e9",
+  "theme_color": "#c9adc1",
+  "icons": [
+    {
+      "src": "icon.svg?v=15",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,9 +1,6 @@
 (() => {
   'use strict';
 
-  const SUPABASE_URL = 'https://dnzajdonysmsrlowskdj.supabase.co';
-  const SUPABASE_PUBLIC_KEY = 'sb_publishable_-cw15pNJcZGGEVKu6mBUNg_nuWhMGtC';
-  const PASSWORD_ATTEMPTS_KEY = 'studyPlannerPasswordAttempts';
   let client;
   let currentUser;
 
@@ -57,7 +54,7 @@
           canvas.height = Math.max(1, Math.round(image.height * scale));
           const context = canvas.getContext('2d');
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', 0.78));
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Не удалось обработать изображение.')), 'image/jpeg', 0.82);
         };
         image.src = reader.result;
       };
@@ -112,7 +109,16 @@
     message.textContent = 'Сохраняем профиль…';
     try {
       let avatar = currentUser.user_metadata?.avatar_url || '';
-      if (file) avatar = await compressImage(file);
+      let blob = file ? await compressImage(file) : null;
+      // Migrate legacy base64 avatars out of user_metadata on the next profile save.
+      if (!blob && avatar.startsWith('data:image/')) { const response = await fetch(avatar); blob = await response.blob(); }
+      if (blob) {
+        const path = `${currentUser.id}/avatar-${Date.now()}.jpg`;
+        const { error: uploadError } = await client.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+        if (uploadError) throw uploadError;
+        const { data: publicData } = client.storage.from('avatars').getPublicUrl(path);
+        avatar = publicData.publicUrl;
+      }
       const { data, error } = await client.auth.updateUser({
         data: { ...currentUser.user_metadata, display_name: name, avatar_url: avatar }
       });
@@ -148,8 +154,13 @@
       if (!file) return;
       const message = document.querySelector('#profileMessage');
       try {
-        document.querySelector('#profileAvatarPreview').src = await compressImage(file);
-        message.textContent = 'Изобра��ение готово к сохранению.';
+        const previewBlob = await compressImage(file);
+        const previewUrl = URL.createObjectURL(previewBlob);
+        const preview = document.querySelector('#profileAvatarPreview');
+        if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+        preview.dataset.objectUrl = previewUrl;
+        preview.src = previewUrl;
+        message.textContent = 'Изображение готово к сохранению.';
       } catch (error) {
         event.target.value = '';
         message.textContent = error.message;
@@ -158,71 +169,7 @@
     document.querySelector('#profileSave').addEventListener('click', saveProfile);
   }
 
-  function applyScheduleAndPasswordBehavior() {
-    let pendingLoginAttempt = false;
-
-    document.addEventListener('submit', event => {
-      if (event.target?.id === 'accountForm' && !event.target.hidden) pendingLoginAttempt = true;
-    }, true);
-
-    const observer = new MutationObserver(() => {
-      const grid = document.querySelector('#grid');
-      if (grid) {
-        for (const column of [...grid.children]) {
-          if (column.textContent.includes('Воскресенье')) column.remove();
-        }
-      }
-
-      const daySelect = document.querySelector('#pairDay');
-      if (daySelect) {
-        for (const option of [...daySelect.options]) {
-          if (option.textContent.trim() === 'Воскресенье') option.remove();
-        }
-      }
-
-      const panel = document.querySelector('#accountPanel');
-      if (!panel) return;
-      const form = panel.querySelector('#accountForm');
-      const passwordEditor = panel.querySelector('#accountPasswordEditor');
-      const forgotButton = panel.querySelector('#accountForgot');
-      const accountMessage = panel.querySelector('#accountMessage');
-      if (passwordEditor && !passwordEditor.hidden) passwordEditor.hidden = true;
-
-      let suggestion = panel.querySelector('#passwordChangeSuggestion');
-      if (!suggestion && form) {
-        suggestion = document.createElement('div');
-        suggestion.id = 'passwordChangeSuggestion';
-        suggestion.hidden = true;
-        suggestion.innerHTML = '<span>Три неудачные попытки входа. Хотите восстановить пароль?</span> ';
-        const reset = document.createElement('button');
-        reset.type = 'button';
-        reset.textContent = 'Восстановить пароль';
-        reset.addEventListener('click', () => forgotButton?.click());
-        suggestion.append(reset);
-        form.insertAdjacentElement('afterend', suggestion);
-      }
-
-      if (form?.hidden) {
-        sessionStorage.removeItem(PASSWORD_ATTEMPTS_KEY);
-        pendingLoginAttempt = false;
-        if (forgotButton) forgotButton.hidden = true;
-        if (suggestion) suggestion.hidden = true;
-        return;
-      }
-
-      if (forgotButton) forgotButton.hidden = true;
-      if (pendingLoginAttempt && accountMessage?.style.color) {
-        pendingLoginAttempt = false;
-        const attempts = Number(sessionStorage.getItem(PASSWORD_ATTEMPTS_KEY) || 0) + 1;
-        sessionStorage.setItem(PASSWORD_ATTEMPTS_KEY, String(attempts));
-        if (attempts >= 3) {
-          if (forgotButton) forgotButton.hidden = false;
-          if (suggestion) suggestion.hidden = false;
-        }
-      }
-    });
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
-  }
+  function applyScheduleAndPasswordBehavior() { /* Password controls are managed by accounts.js. */ }
 
   async function init() {
     applyScheduleAndPasswordBehavior();
@@ -234,9 +181,11 @@
 
     try {
       const sdk = await loadSdk();
-      client = sdk.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
+      const config = window.__supabaseConfig;
+      if (!config) throw new Error('Конфигурация Supabase не найдена.');
+      client = window.__sb || (window.__sb = sdk.createClient(config.url, config.key, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-      });
+      }));
       const panel = document.querySelector('#accountPanel');
       if (panel) attachEditor(panel);
       const { data, error } = await client.auth.getSession();
