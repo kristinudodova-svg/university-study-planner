@@ -1,27 +1,25 @@
 (()=>{
 'use strict';
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
 const KEY='studyPlanner';
 const DEFAULT_TIMES=[['08:30','10:00'],['10:10','11:40'],['12:10','13:40'],['13:50','15:20'],['15:30','17:00'],['17:10','18:40']];
 let state;
-try{state=JSON.parse(localStorage.getItem(KEY)||'null')}catch{state=null}
-if(!state||typeof state!=='object')state={};
-if(!Array.isArray(state.pairs))state.pairs=[];
-if(!Array.isArray(state.subjects))state.subjects=[];
-if(!Array.isArray(state.sessions))state.sessions=[];
-if(!state.timeSlots||typeof state.timeSlots!=='object')state.timeSlots={};
-if(!state.week)state.week=1;
-// Move old Sunday entries to Saturday because the planner intentionally has six days.
-for(const pair of state.pairs)if(Number(pair.day)>5)pair.day=5;
+function normalizeState(value){
+ const next=value&&typeof value==='object'?value:{};
+ if(!Array.isArray(next.pairs))next.pairs=[];
+ if(!Array.isArray(next.subjects))next.subjects=[];
+ if(!Array.isArray(next.sessions))next.sessions=[];
+ if(!next.timeSlots||typeof next.timeSlots!=='object')next.timeSlots={};
+ if(!next.week)next.week=1;
+ for(const pair of next.pairs)if(Number(pair.day)>5)pair.day=5;
+ return next;
+}
+try{state=normalizeState(JSON.parse(localStorage.getItem(KEY)||'null'))}catch{state=normalizeState(null)}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch{alert('Не удалось сохранить данные. Возможно, хранилище заполнено.')}};
 const uid=()=>globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(16).slice(2)}`;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function initializePairSelectors(){
- const days=$('#pairDay'),numbers=$('#pairNumberSelect');
- if(days&&!days.options.length)DAYS.forEach((day,index)=>days.add(new Option(day,String(index))));
- if(numbers&&!numbers.options.length)for(let n=1;n<=6;n++)numbers.add(new Option(`${n}-я пара`,String(n)));
-}
+function initializePairSelectors(){const days=$('#pairDay'),numbers=$('#pairNumberSelect');if(days&&!days.options.length)DAYS.forEach((day,index)=>days.add(new Option(day,String(index))));if(numbers&&!numbers.options.length)for(let n=1;n<=6;n++)numbers.add(new Option(`${n}-я пара`,String(n)))}
 function renderNames(){const list=$('#names');if(list)list.innerHTML=state.subjects.map(s=>`<option value="${esc(s.name)}">`).join('')}
 function pairTime(pair,n){const slot=state.timeSlots[n]||{};return `${esc(slot.start||pair?.start||DEFAULT_TIMES[n-1][0])} – ${esc(slot.end||pair?.end||DEFAULT_TIMES[n-1][1])}`}
 function renderSchedule(){const grid=$('#grid');if(!grid)return;grid.innerHTML=DAYS.map((day,di)=>{let slots='';for(let n=1;n<=6;n++){const pair=state.pairs.find(p=>Number(p.week)===Number(state.week)&&Number(p.day)===di&&Number(p.number)===n);slots+=`<div class="slot"><small>${n}-я пара · ${pairTime(pair,n)}</small>${pair?`<button type="button" class="cardpair" data-edit-pair="${esc(pair.id)}"><b>${esc(pair.name)}</b><span>${esc(pair.room||'')}</span></button>`:`<button type="button" class="empty" data-new-pair="${di}:${n}" aria-label="Добавить пару">＋</button>`}</div>`}return `<article class="day"><strong>${day}</strong>${slots}</article>`}).join('')}
@@ -30,6 +28,8 @@ function renderTimes(){const rows=$('#timeRows');if(!rows)return;rows.innerHTML=
 function renderSubjects(){const grid=$('#subjectsGrid');if(!grid)return;grid.innerHTML=state.subjects.map(s=>`<article class="subject-card"><b>${esc(s.name)}</b><span>${esc(s.teacher||'')}</span><button type="button" data-edit-subject="${esc(s.id)}">Изменить</button></article>`).join('')}
 function renderSessions(){const list=$('#sessions');if(!list)return;list.innerHTML=[...state.sessions].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(s=>`<article class="session-card"><b>${esc(s.name)}</b><span>${esc(s.date||'')}</span></article>`).join('')}
 function editSubject(id=''){const s=state.subjects.find(x=>x.id===id);$('#subjectId').value=s?.id||'';$('#subjectName').value=s?.name||'';$('#subjectTeacher').value=s?.teacher||'';$('#subjectColor').value=s?.color||'#d6bfd0';$('#subjectModal').showModal()}
+function applyRemotePlannerData(){try{const remote=JSON.parse(localStorage.getItem(KEY)||'null');if(!remote||typeof remote!=='object')return;state=normalizeState(remote);renderSchedule();renderSubjects();renderSessions();renderNames()}catch(error){console.error('Не удалось применить данные аккаунта:',error)}}
+window.addEventListener('planner:data-updated',applyRemotePlannerData);
 initializePairSelectors();
 $$('.nav').forEach(button=>button.addEventListener('click',()=>{$$('.nav').forEach(x=>x.classList.toggle('active',x===button));$$('.tab').forEach(x=>x.classList.toggle('active',x.id===button.dataset.tab));const title=$('#title');if(title)title.textContent=button.textContent;$('#sidebar')?.classList.remove('open')}));
 $('#mobileMenu')?.addEventListener('click',()=>$('#sidebar')?.classList.toggle('open'));
