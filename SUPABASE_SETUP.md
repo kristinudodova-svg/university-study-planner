@@ -1,6 +1,8 @@
 # Настройка аккаунтов и синхронизации Supabase
 
-Для аккаунтов нужно создать таблицу профилей данных и включить защиту строк (RLS). В Supabase откройте **SQL Editor**, выполните:
+## Одноразовая настройка Supabase
+
+В Supabase откройте **SQL Editor** и выполните SQL ниже, чтобы создать таблицу данных и включить Row Level Security:
 
 ```sql
 create table if not exists public.planner_data (
@@ -10,7 +12,6 @@ create table if not exists public.planner_data (
 );
 
 alter table public.planner_data enable row level security;
-
 grant select, insert, update on public.planner_data to authenticated;
 
 create policy "Users can read their own planner"
@@ -27,9 +28,19 @@ using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
 ```
 
-В **Authentication → URL Configuration** добавьте в список Redirect URLs адрес сайта GitHub Pages:
-`https://kristinudodova-svg.github.io/university-study-planner/`
+## Настройка подтверждения почты
 
-Аккаунты регистрируются по email и паролю (минимум 6 символов). Если подтверждение email включено, сначала перейдите по ссылке из письма, затем войдите. При первом входе локальные данные этого браузера загрузятся в профиль; на других устройствах используйте тот же аккаунт. Выход удаляет данные планировщика из этого браузера, но не удаляет облачную копию.
+В **Authentication → URL Configuration**:
 
-В клиентском коде используется только Supabase publishable key. Секретный `service_role` key не нужен и никогда не должен добавляться в статический сайт.
+- установите **Site URL** в `https://kristinudodova-svg.github.io/university-study-planner/`;
+- добавьте этот же адрес в **Redirect URLs** (важен завершающий `/`).
+
+Приложение теперь явно указывает этот URL для ссылки подтверждения. После нажатия на письмо Supabase должен вернуть пользователя на сайт. На сайте откройте «Аккаунт» и войдите с тем же email и паролем.
+
+Если письмо вообще не приходит или не попадает во входящие/спам, проверьте **Authentication → Providers → Email** и лимиты отправки. Встроенный почтовый отправитель Supabase предназначен для тестирования и может иметь ограничения; для надёжной доставки настройте SMTP в **Project Settings → Authentication → SMTP Settings**. Проверьте также шаблон **Authentication → Email Templates → Confirm signup**: ссылка должна использовать `{{ .ConfirmationURL }}` (или корректный `{{ .SiteURL }}`/redirect), а не устаревший адрес.
+
+Кнопка «Отправить письмо ещё раз» запрашивает повторную отправку для введённого email. Не нажимайте её много раз подряд: у Supabase действуют лимиты.
+
+Аккаунты регистрируются по email и паролю (минимум 6 символов). При первом входе локальные данные браузера сохраняются в облачный профиль; на других устройствах используйте тот же аккаунт. Выход удаляет локальную копию данных на текущем устройстве, но не удаляет облачные данные.
+
+В клиентском коде используется только Supabase publishable key. Секретный `service_role` key не добавляйте в статический сайт.

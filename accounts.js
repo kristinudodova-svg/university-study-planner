@@ -4,7 +4,6 @@
   const SUPABASE_URL = 'https://dnzajdonysmsrlowskdj.supabase.co';
   const SUPABASE_PUBLIC_KEY = 'sb_publishable_-cw15pNJcZGGEVKu6mBUNg_nuWhMGtC';
   const STORAGE_KEY = 'studyPlanner';
-  const STATUS_ID = 'accountStatus';
   const BUTTON_ID = 'accountButton';
   let client;
   let syncTimer;
@@ -12,6 +11,7 @@
   let lastRemoteUpdate = '';
   let applyingRemote = false;
 
+  const redirectUrl = () => `${location.origin}${location.pathname}`;
   const loadSupabase = () => new Promise((resolve, reject) => {
     if (window.supabase?.createClient) return resolve(window.supabase);
     const script = document.createElement('script');
@@ -54,6 +54,7 @@
         <label>Пароль<input id="accountPassword" type="password" autocomplete="current-password" minlength="6" required></label>
         <button class="account-primary" type="submit" id="accountSignIn">Войти</button>
         <button type="button" id="accountSignUp">Создать аккаунт</button>
+        <button type="button" id="accountResend" hidden>Отправить письмо ещё раз</button>
       </form>
       <p id="accountMessage" role="status" aria-live="polite"></p>
       <button type="button" id="accountSignOut" hidden>Выйти</button>
@@ -69,6 +70,7 @@
     });
     document.querySelector('#accountForm').addEventListener('submit', signIn);
     document.querySelector('#accountSignUp').addEventListener('click', signUp);
+    document.querySelector('#accountResend').addEventListener('click', resendConfirmation);
     document.querySelector('#accountSignOut').addEventListener('click', signOut);
   }
 
@@ -85,9 +87,11 @@
     const signOutButton = document.querySelector('#accountSignOut');
     const status = document.querySelector('#accountStatus');
     const button = document.querySelector(`#${BUTTON_ID}`);
+    const resend = document.querySelector('#accountResend');
     if (!form || !signOutButton || !status || !button) return;
     form.hidden = Boolean(user);
     signOutButton.hidden = !user;
+    if (resend) resend.hidden = true;
     status.textContent = user ? `Вошли как ${user.email}. Данные синхронизируются между устройствами.` : 'Войдите или создайте аккаунт, чтобы включить синхронизацию.';
     button.textContent = user ? 'Мой профиль' : 'Аккаунт';
   }
@@ -126,7 +130,6 @@
       location.reload();
       return;
     }
-    // First sign-in imports the current browser's planner into this new profile.
     await pushData(user.id);
     lastRemoteUpdate = new Date().toISOString();
     message('Готово! Данные этого устройства сохранены в вашем профиле.');
@@ -138,7 +141,15 @@
     const password = document.querySelector('#accountPassword').value;
     message('Входим…');
     const { data, error } = await client.auth.signInWithPassword({ email, password });
-    if (error) return message(error.message, true);
+    if (error) {
+      const lower = error.message.toLowerCase();
+      if (lower.includes('email not confirmed') || lower.includes('not confirmed')) {
+        message('Почта ещё не подтверждена. Проверьте входящие и папку «Спам», затем нажмите «Отправить письмо ещё раз».', true);
+        document.querySelector('#accountResend').hidden = false;
+        return;
+      }
+      return message(error.message, true);
+    }
     try { await syncOnLogin(data.user); setSignedIn(data.user); }
     catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
   }
@@ -148,14 +159,28 @@
     const password = document.querySelector('#accountPassword').value;
     if (!email || password.length < 6) return message('Укажите email и пароль минимум из 6 символов.', true);
     message('Создаём аккаунт…');
-    const { data, error } = await client.auth.signUp({ email, password });
+    const { data, error } = await client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: redirectUrl() }
+    });
     if (error) return message(error.message, true);
     if (data.session && data.user) {
       try { await syncOnLogin(data.user); setSignedIn(data.user); }
       catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
     } else {
-      message('Аккаунт создан. Проверьте почту и подтвердите email, затем войдите.');
+      document.querySelector('#accountResend').hidden = false;
+      message('Письмо подтверждения отправлено. Перейдите по ссылке из письма, чтобы подтвердить адрес. Если письма нет, проверьте «Спам» или отправьте его повторно.');
     }
+  }
+
+  async function resendConfirmation() {
+    const email = document.querySelector('#accountEmail').value.trim();
+    if (!email) return message('Сначала укажите email.', true);
+    message('Отправляем письмо…');
+    const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectUrl() } });
+    if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
+    message('Запрос на повторную отправку принят. Проверьте входящие и папку «Спам».');
   }
 
   async function signOut() {
@@ -178,6 +203,8 @@
   }
 
   function listenForLocalChanges(userId) {
+    if (window.__plannerSyncListening) return;
+    window.__plannerSyncListening = true;
     const originalSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function(key, value) {
       originalSetItem.call(this, key, value);
