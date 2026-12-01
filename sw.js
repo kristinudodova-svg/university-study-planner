@@ -1,10 +1,21 @@
-const CACHE_NAME = 'study-comic-v24';
+const CACHE_NAME = 'study-comic-v25';
 const ASSETS = ['./', './index.html', './styles.css', './comic-purple.css', './app.js', './lab-enhancements.js', './accounts.js', './profile-enhancements.js', './icon.svg', './site.webmanifest'];
+const pageUrl = new URL('./index.html', self.location.href);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(ASSETS.map(path => new Request(path, { cache: 'reload' })));
+    // Pre-cache independently: one missing/temporarily unavailable optional asset
+    // must not prevent the new worker from installing and serving the app.
+    await Promise.all(ASSETS.map(async path => {
+      try {
+        const request = new Request(path, { cache: 'reload' });
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response);
+      } catch {
+        // The network-first handler will retry when the asset is requested.
+      }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -12,7 +23,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key !== CACHE_NAME) await caches.delete(key);
+      if (key.startsWith('study-comic-') && key !== CACHE_NAME) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -27,12 +38,21 @@ self.addEventListener('fetch', event => {
     try {
       const fresh = await fetch(event.request, { cache: 'no-store' });
       if (fresh.ok) {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(event.request, fresh.clone());
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(event.request, fresh.clone());
+        } catch {
+          // Caching is best-effort; do not discard a successful network response.
+        }
       }
       return fresh;
     } catch {
-      return await caches.match(event.request, { ignoreSearch: true }) || await caches.match('./index.html');
+      const cached = await caches.match(event.request, { ignoreSearch: true })
+        || await caches.match(pageUrl);
+      return cached || new Response('Страница временно недоступна. Проверьте подключение к интернету и обновите страницу.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
     }
   })());
 });
