@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-comic-v16';
+const CACHE_NAME = 'study-comic-v17';
 const ASSETS = ['./', './index.html', './styles.css', './comic-purple.css', './app.js', './lab-enhancements.js', './accounts.js', './icon.svg', './site.webmanifest'];
 
 self.addEventListener('install', event => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', event => {
 async function addPageEnhancements(response) {
   if (!response || !response.ok) return response;
   const html = await response.text();
-  const scripts = '<script src="./lab-enhancements.js?v=4"></script><script src="./accounts.js?v=4"></script>';
+  const scripts = '<script src="./lab-enhancements.js?v=5"></script><script src="./accounts.js?v=5"></script>';
   const updated = html.includes('accounts.js') ? html : html.replace(/<\/body\s*>/i, `${scripts}</body>`);
   const headers = new Headers(response.headers);
   headers.delete('content-length');
@@ -26,10 +26,10 @@ async function networkFirst(request) {
     const response = await fetch(request);
     if (response.ok) await cache.put(request, response.clone());
     return response;
-  } catch (error) {
+  } catch {
     const cached = await caches.match(request) || await caches.match(new URL(request.url).pathname);
     if (cached) return cached;
-    throw error;
+    throw new Error('Ресурс недоступен офлайн');
   }
 }
 
@@ -38,9 +38,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        return await addPageEnhancements(await networkFirst(request));
-      } catch {
+      try { return await addPageEnhancements(await networkFirst(request)); }
+      catch {
         const cached = await caches.match(request) || await caches.match('./index.html');
         return addPageEnhancements(cached);
       }
@@ -50,10 +49,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.destination === 'script' || request.destination === 'style' || url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith(networkFirst(request));
-    return;
+  } else {
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
   }
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-    return response;
-  })));
 });

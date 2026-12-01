@@ -25,7 +25,7 @@
     const style = document.createElement('style');
     style.textContent = `
       #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
+      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-danger{background:#a84e42!important;color:white!important}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
       #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer;min-height:44px;touch-action:manipulation}
       body.dark #accountPanel{background:#37303a;color:#eee4ed}body.dark #accountPanel input{background:#29242b;color:#eee4ed}body.dark #accountPanel button{background:#78617a;color:#fff}
       @media(max-width:600px){#accountPanel{top:calc(8px + env(safe-area-inset-top));right:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px}#${BUTTON_ID}{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}}
@@ -41,6 +41,7 @@
     button.textContent = 'Аккаунт';
     button.setAttribute('aria-controls', 'accountPanel');
     button.setAttribute('aria-expanded', 'false');
+
     const panel = document.createElement('section');
     panel.id = 'accountPanel';
     panel.hidden = true;
@@ -58,8 +59,10 @@
       </form>
       <p id="accountMessage" role="status" aria-live="polite"></p>
       <button type="button" id="accountSignOut" hidden>Выйти</button>
+      <button type="button" class="account-danger" id="accountDelete" hidden>Удалить аккаунт</button>
     `;
     document.body.append(button, panel);
+
     button.addEventListener('click', () => {
       panel.hidden = !panel.hidden;
       button.setAttribute('aria-expanded', String(!panel.hidden));
@@ -72,6 +75,7 @@
     document.querySelector('#accountSignUp').addEventListener('click', signUp);
     document.querySelector('#accountResend').addEventListener('click', resendConfirmation);
     document.querySelector('#accountSignOut').addEventListener('click', signOut);
+    document.querySelector('#accountDelete').addEventListener('click', deleteAccount);
   }
 
   function message(text, isError = false) {
@@ -85,14 +89,18 @@
   function setSignedIn(user) {
     const form = document.querySelector('#accountForm');
     const signOutButton = document.querySelector('#accountSignOut');
+    const deleteButton = document.querySelector('#accountDelete');
     const status = document.querySelector('#accountStatus');
     const button = document.querySelector(`#${BUTTON_ID}`);
     const resend = document.querySelector('#accountResend');
-    if (!form || !signOutButton || !status || !button) return;
+    if (!form || !signOutButton || !deleteButton || !status || !button) return;
     form.hidden = Boolean(user);
     signOutButton.hidden = !user;
+    deleteButton.hidden = !user;
     if (resend) resend.hidden = true;
-    status.textContent = user ? `Вошли как ${user.email}. Данные синхронизируются между устройствами.` : 'Войдите или создайте аккаунт, чтобы включить синхронизацию.';
+    status.textContent = user
+      ? `Вошли как ${user.email}. Сохраняются: расписание, дисциплины и экзамены/зачёты.`
+      : 'Войдите или создайте аккаунт для синхронизации данных.';
     button.textContent = user ? 'Мой профиль' : 'Аккаунт';
   }
 
@@ -104,10 +112,9 @@
 
   async function pushData(userId) {
     if (applyingRemote || !userId) return;
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return;
     let data;
-    try { data = JSON.parse(raw); } catch { return; }
+    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+    catch { return; }
     const now = new Date().toISOString();
     const { error } = await client.from('planner_data').upsert({ user_id: userId, data, updated_at: now }, { onConflict: 'user_id' });
     if (error) throw error;
@@ -119,25 +126,24 @@
     syncTimer = setTimeout(() => pushData(userId).catch(error => message(`Ошибка синхронизации: ${error.message}`, true)), 900);
   }
 
-  async function syncOnLogin(user, reloadIfChanged = true) {
+  async function syncOnLogin(user) {
     message('Загружаем данные аккаунта…');
     const row = await getRow(user.id);
     if (row?.data && typeof row.data === 'object') {
       const remote = JSON.stringify(row.data);
-      const local = localStorage.getItem(STORAGE_KEY);
-      lastRemoteUpdate = row.updated_at || '';
-      if (remote !== local) {
+      if (remote !== localStorage.getItem(STORAGE_KEY)) {
         applyingRemote = true;
         localStorage.setItem(STORAGE_KEY, remote);
         applyingRemote = false;
-        if (reloadIfChanged) location.reload();
+        location.reload();
+        return;
       }
-      message('Данные профиля загружены и синхронизированы.');
+      lastRemoteUpdate = row.updated_at || '';
+      message('Данные профиля загружены: расписание, дисциплины и сессия.');
       return;
     }
     await pushData(user.id);
-    lastRemoteUpdate = new Date().toISOString();
-    message('Готово! Данные этого устройства сохранены в вашем профиле.');
+    message('Готово! Локальные данные сохранены в профиле и будут доступны с других устройств.');
   }
 
   async function signIn(event) {
@@ -149,14 +155,16 @@
     if (error) {
       const lower = error.message.toLowerCase();
       if (lower.includes('email not confirmed') || lower.includes('not confirmed')) {
-        message('Почта ещё не подтверждена. Проверьте входящие и папку «Спам», затем нажмите «Отправить письмо ещё раз».', true);
+        message('Почта ещё не подтверждена. Проверьте входящие и папку «Спам».', true);
         document.querySelector('#accountResend').hidden = false;
-        return;
-      }
-      return message(error.message, true);
+      } else message(error.message, true);
+      return;
     }
-    try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
-    catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
+    try {
+      await syncOnLogin(data.user);
+      setSignedIn(data.user);
+      listenForLocalChanges(data.user.id);
+    } catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
   }
 
   async function signUp() {
@@ -167,29 +175,50 @@
     const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl() } });
     if (error) return message(error.message, true);
     if (data.session && data.user) {
-      try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
-      catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
+      try {
+        await syncOnLogin(data.user);
+        setSignedIn(data.user);
+        listenForLocalChanges(data.user.id);
+      } catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
     } else {
       document.querySelector('#accountResend').hidden = false;
-      message('Письмо подтверждения отправлено. Перейдите по ссылке из письма, чтобы подтвердить адрес. Если письма нет, проверьте «Спам» или отправьте его повторно.');
+      message('Письмо подтверждения отправлено. Проверьте входящие и папку «Спам».');
     }
   }
 
   async function resendConfirmation() {
     const email = document.querySelector('#accountEmail').value.trim();
     if (!email) return message('Сначала укажите email.', true);
-    message('Отправляем письмо…');
     const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectUrl() } });
     if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
-    message('Запрос на повторную отправку принят. Проверьте входящие и папку «Спам».');
+    message('Письмо отправлено повторно. Проверьте входящие и папку «Спам».');
   }
 
   async function signOut() {
     const { error } = await client.auth.signOut();
     if (error) return message(error.message, true);
     clearInterval(pollTimer);
+    window.__plannerSyncListening = false;
     localStorage.removeItem(STORAGE_KEY);
     location.reload();
+  }
+
+  async function deleteAccount() {
+    if (!client) return;
+    if (!confirm('Удалить аккаунт навсегда вместе с расписанием, дисциплинами и сессиями?')) return;
+    if (!confirm('Это действие необратимо. Подтвердите удаление ещё раз.')) return;
+
+    message('Удаляем аккаунт и облачные данные…');
+    const { error } = await client.rpc('delete_own_account');
+    if (error) return message(`Не удалось удалить аккаунт: ${error.message}`, true);
+
+    await client.auth.signOut().catch(() => {});
+    clearInterval(pollTimer);
+    window.__plannerSyncListening = false;
+    localStorage.removeItem(STORAGE_KEY);
+    message('Аккаунт и все сохранённые данные удалены.');
+    setSignedIn(null);
+    setTimeout(() => location.reload(), 700);
   }
 
   async function pullIfNewer(userId) {
