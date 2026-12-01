@@ -24,18 +24,18 @@
     const labs = Array.isArray(subject.labs) ? subject.labs : [];
     const scoredLabs = labs.filter(lab => lab.score !== '' && lab.score != null && Number.isFinite(Number(lab.score)));
     const labPoints = points(labs);
-    const grades = Array.isArray(subject.grades) ? subject.grades : [];
-    const gradePoints = points(grades);
+    const gradePoints = points(Array.isArray(subject.grades) ? subject.grades : []);
     const average = scoredLabs.length ? format(labPoints / scoredLabs.length) : '—';
     const heading = section.querySelector('h3');
-    if (heading) heading.textContent = 'Лаба/отчёт';
+    if (heading && heading.textContent !== 'Лаба/отчёт') heading.textContent = 'Лаба/отчёт';
     let summary = section.querySelector('.lab-summary');
     if (!summary) {
       summary = document.createElement('p');
       summary.className = 'lab-summary';
       section.insertBefore(summary, section.children[1] || null);
     }
-    summary.textContent = `Сдано: ${labs.filter(lab => lab.submitted).length} из ${labs.length} · защищено: ${labs.filter(lab => lab.defended).length} из ${labs.length} · средняя оценка за лабу/отчёт: ${average} · баллы за лабу/отчёт: ${format(labPoints)} · баллы за оценки: ${format(gradePoints)} · всего баллов: ${format(labPoints + gradePoints)}`;
+    const text = `Сдано: ${labs.filter(lab => lab.submitted).length} из ${labs.length} · защищено: ${labs.filter(lab => lab.defended).length} из ${labs.length} · средняя оценка за лабу/отчёт: ${average} · баллы за лабу/отчёт: ${format(labPoints)} · баллы за оценки: ${format(gradePoints)} · всего баллов: ${format(labPoints + gradePoints)}`;
+    if (summary.textContent !== text) summary.textContent = text;
   }
 
   function updateSubjectCards() {
@@ -58,16 +58,27 @@
         if (existing) existing.insertAdjacentElement('afterend', overview);
         else card.appendChild(overview);
       }
-      overview.textContent = `Лаба/отчёт: средняя ${average} · баллы за лабы ${format(labPoints)} · за оценки ${format(gradePoints)} · всего ${format(labPoints + gradePoints)}`;
+      const text = `Лаба/отчёт: средняя ${average} · баллы за лабы ${format(labPoints)} · за оценки ${format(gradePoints)} · всего ${format(labPoints + gradePoints)}`;
+      if (overview.textContent !== text) overview.textContent = text;
     });
   }
 
-  function refresh() { updateDetail(); updateSubjectCards(); }
+  let refreshQueued = false;
+  function refresh() {
+    if (refreshQueued) return;
+    refreshQueued = true;
+    queueMicrotask(() => {
+      refreshQueued = false;
+      updateDetail();
+      updateSubjectCards();
+    });
+  }
+
   const observer = new MutationObserver(refresh);
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('change', () => setTimeout(refresh, 0), true);
+  document.addEventListener('change', refresh, true);
   document.addEventListener('click', event => {
-    if (event.target.closest('#addLab, #addGrade, [data-remove-lab], [data-remove-grade]')) setTimeout(refresh, 0);
+    if (event.target.closest('#addLab, #addGrade, [data-remove-lab], [data-remove-grade]')) refresh();
   }, true);
   window.addEventListener('storage', refresh);
   refresh();
