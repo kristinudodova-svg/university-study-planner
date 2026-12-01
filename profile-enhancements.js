@@ -19,7 +19,7 @@
       #profileEditor button{min-height:42px;padding:8px 12px;border:2px solid currentColor;font-weight:800;cursor:pointer}
       #profileAvatarPreview{display:block;width:76px;height:76px;margin:8px 0;object-fit:cover;border:2px solid currentColor;border-radius:50%;background:#ddd}
       #accountProfileAvatar{width:44px;height:44px;margin-right:8px;vertical-align:middle;object-fit:cover;border:2px solid currentColor;border-radius:50%}
-      #passwordChangeSuggestion{padding:10px;border:2px solid currentColor;font-weight:700}
+      #passwordChangeSuggestion{margin:10px 0;padding:10px;border:2px solid currentColor;font-weight:700}
       #passwordChangeSuggestion[hidden]{display:none}
     `;
     document.head.append(style);
@@ -32,9 +32,7 @@
       const script = existing || document.createElement('script');
       script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
       script.dataset.profileSupabase = 'true';
-      script.onload = () => window.supabase?.createClient
-        ? resolve(window.supabase)
-        : reject(new Error('Не удалось загрузить Supabase.'));
+      script.onload = () => window.supabase?.createClient ? resolve(window.supabase) : reject(new Error('Не удалось загрузить Supabase.'));
       script.onerror = () => reject(new Error('Не удалось загрузить Supabase.'));
       if (!existing) document.head.append(script);
     });
@@ -55,8 +53,7 @@
           const scale = Math.min(1, max / Math.max(image.width, image.height));
           canvas.width = Math.max(1, Math.round(image.width * scale));
           canvas.height = Math.max(1, Math.round(image.height * scale));
-          const context = canvas.getContext('2d');
-          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
           resolve(canvas.toDataURL('image/jpeg', 0.78));
         };
         image.src = reader.result;
@@ -71,6 +68,7 @@
     const status = document.querySelector('#accountStatus');
     if (!editor) return;
     editor.hidden = !user;
+
     if (!user) {
       document.querySelector('#accountProfileAvatar')?.remove();
       return;
@@ -94,20 +92,21 @@
       }
       avatarElement.src = avatar;
     } else avatarElement?.remove();
+
+    // Once authenticated, hide the password-change controls completely.
+    const passwordEditor = document.querySelector('#accountPasswordEditor');
+    if (passwordEditor) passwordEditor.hidden = true;
+    const forgot = document.querySelector('#accountForgot');
+    if (forgot) forgot.hidden = true;
+    document.querySelector('#passwordChangeSuggestion')?.remove();
   }
 
   async function saveProfile() {
     const message = document.querySelector('#profileMessage');
     const name = document.querySelector('#profileDisplayName').value.trim();
     const file = document.querySelector('#profileAvatarFile').files[0];
-    if (!name) {
-      message.textContent = 'Введите имя.';
-      return;
-    }
-    if (!currentUser) {
-      message.textContent = 'Сначала войдите в аккаунт.';
-      return;
-    }
+    if (!name) return message.textContent = 'Введите имя.';
+    if (!currentUser) return message.textContent = 'Сначала войдите в аккаунт.';
 
     message.textContent = 'Сохраняем профиль…';
     try {
@@ -149,7 +148,7 @@
       const message = document.querySelector('#profileMessage');
       try {
         document.querySelector('#profileAvatarPreview').src = await compressImage(file);
-        message.textContent = 'Изобра��ение готово к сохранению.';
+        message.textContent = 'Изображение готово к сохранению.';
       } catch (error) {
         event.target.value = '';
         message.textContent = error.message;
@@ -169,7 +168,7 @@
       const grid = document.querySelector('#grid');
       if (grid) {
         for (const column of [...grid.children]) {
-          if (column.textContent.includes('Воскресенье')) column.remove();
+          if (column.textContent.includes('Воскресенье') || column.dataset?.day === 'sunday') column.remove();
         }
       }
 
@@ -186,7 +185,19 @@
       const passwordEditor = panel.querySelector('#accountPasswordEditor');
       const forgotButton = panel.querySelector('#accountForgot');
       const accountMessage = panel.querySelector('#accountMessage');
-      if (passwordEditor && !passwordEditor.hidden) passwordEditor.hidden = true;
+
+      if (form?.hidden) {
+        sessionStorage.removeItem(PASSWORD_ATTEMPTS_KEY);
+        pendingLoginAttempt = false;
+        if (passwordEditor) passwordEditor.hidden = true;
+        if (forgotButton) forgotButton.hidden = true;
+        document.querySelector('#passwordChangeSuggestion')?.remove();
+        return;
+      }
+
+      // The reset link appears only after the third failed sign-in.
+      if (passwordEditor) passwordEditor.hidden = true;
+      if (forgotButton) forgotButton.hidden = true;
 
       let suggestion = panel.querySelector('#passwordChangeSuggestion');
       if (!suggestion && form) {
@@ -197,20 +208,11 @@
         const reset = document.createElement('button');
         reset.type = 'button';
         reset.textContent = 'Восстановить пароль';
-        reset.addEventListener('click', () => forgotButton?.click());
+        reset.addEventListener('click', () => { sessionStorage.setItem(PASSWORD_ATTEMPTS_KEY, '0'); forgotButton?.click(); });
         suggestion.append(reset);
         form.insertAdjacentElement('afterend', suggestion);
       }
 
-      if (form?.hidden) {
-        sessionStorage.removeItem(PASSWORD_ATTEMPTS_KEY);
-        pendingLoginAttempt = false;
-        if (forgotButton) forgotButton.hidden = true;
-        if (suggestion) suggestion.hidden = true;
-        return;
-      }
-
-      if (forgotButton) forgotButton.hidden = true;
       if (pendingLoginAttempt && accountMessage?.style.color) {
         pendingLoginAttempt = false;
         const attempts = Number(sessionStorage.getItem(PASSWORD_ATTEMPTS_KEY) || 0) + 1;
@@ -234,9 +236,7 @@
 
     try {
       const sdk = await loadSdk();
-      client = sdk.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-      });
+      client = sdk.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
       const panel = document.querySelector('#accountPanel');
       if (panel) attachEditor(panel);
       const { data, error } = await client.auth.getSession();
