@@ -3,6 +3,7 @@
 
   const SUPABASE_URL = 'https://dnzajdonysmsrlowskdj.supabase.co';
   const SUPABASE_PUBLIC_KEY = 'sb_publishable_-cw15pNJcZGGEVKu6mBUNg_nuWhMGtC';
+  const PASSWORD_ATTEMPTS_KEY = 'studyPlannerPasswordAttempts';
   let client;
   let currentUser;
 
@@ -18,6 +19,8 @@
       #profileEditor button{min-height:42px;padding:8px 12px;border:2px solid currentColor;font-weight:800;cursor:pointer}
       #profileAvatarPreview{display:block;width:76px;height:76px;margin:8px 0;object-fit:cover;border:2px solid currentColor;border-radius:50%;background:#ddd}
       #accountProfileAvatar{width:44px;height:44px;margin-right:8px;vertical-align:middle;object-fit:cover;border:2px solid currentColor;border-radius:50%}
+      #passwordChangeSuggestion{padding:10px;border:2px solid currentColor;font-weight:700}
+      #passwordChangeSuggestion[hidden]{display:none}
     `;
     document.head.append(style);
   }
@@ -146,7 +149,7 @@
       const message = document.querySelector('#profileMessage');
       try {
         document.querySelector('#profileAvatarPreview').src = await compressImage(file);
-        message.textContent = 'Изображение готово к сохранению.';
+        message.textContent = 'Изобра��ение готово к сохранению.';
       } catch (error) {
         event.target.value = '';
         message.textContent = error.message;
@@ -155,7 +158,74 @@
     document.querySelector('#profileSave').addEventListener('click', saveProfile);
   }
 
+  function applyScheduleAndPasswordBehavior() {
+    let pendingLoginAttempt = false;
+
+    document.addEventListener('submit', event => {
+      if (event.target?.id === 'accountForm' && !event.target.hidden) pendingLoginAttempt = true;
+    }, true);
+
+    const observer = new MutationObserver(() => {
+      const grid = document.querySelector('#grid');
+      if (grid) {
+        for (const column of [...grid.children]) {
+          if (column.textContent.includes('Воскресенье')) column.remove();
+        }
+      }
+
+      const daySelect = document.querySelector('#pairDay');
+      if (daySelect) {
+        for (const option of [...daySelect.options]) {
+          if (option.textContent.trim() === 'Воскресенье') option.remove();
+        }
+      }
+
+      const panel = document.querySelector('#accountPanel');
+      if (!panel) return;
+      const form = panel.querySelector('#accountForm');
+      const passwordEditor = panel.querySelector('#accountPasswordEditor');
+      const forgotButton = panel.querySelector('#accountForgot');
+      const accountMessage = panel.querySelector('#accountMessage');
+      if (passwordEditor && !passwordEditor.hidden) passwordEditor.hidden = true;
+
+      let suggestion = panel.querySelector('#passwordChangeSuggestion');
+      if (!suggestion && form) {
+        suggestion = document.createElement('div');
+        suggestion.id = 'passwordChangeSuggestion';
+        suggestion.hidden = true;
+        suggestion.innerHTML = '<span>Три неудачные попытки входа. Хотите восстановить пароль?</span> ';
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.textContent = 'Восстановить пароль';
+        reset.addEventListener('click', () => forgotButton?.click());
+        suggestion.append(reset);
+        form.insertAdjacentElement('afterend', suggestion);
+      }
+
+      if (form?.hidden) {
+        sessionStorage.removeItem(PASSWORD_ATTEMPTS_KEY);
+        pendingLoginAttempt = false;
+        if (forgotButton) forgotButton.hidden = true;
+        if (suggestion) suggestion.hidden = true;
+        return;
+      }
+
+      if (forgotButton) forgotButton.hidden = true;
+      if (pendingLoginAttempt && accountMessage?.style.color) {
+        pendingLoginAttempt = false;
+        const attempts = Number(sessionStorage.getItem(PASSWORD_ATTEMPTS_KEY) || 0) + 1;
+        sessionStorage.setItem(PASSWORD_ATTEMPTS_KEY, String(attempts));
+        if (attempts >= 3) {
+          if (forgotButton) forgotButton.hidden = false;
+          if (suggestion) suggestion.hidden = false;
+        }
+      }
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+  }
+
   async function init() {
+    applyScheduleAndPasswordBehavior();
     const observer = new MutationObserver(() => {
       const panel = document.querySelector('#accountPanel');
       if (panel) attachEditor(panel);
