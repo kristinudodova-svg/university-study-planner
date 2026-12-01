@@ -24,11 +24,11 @@
   function addStyles() {
     const style = document.createElement('style');
     style.textContent = `
-      #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif}
-      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222}#accountPanel button{border:2px solid currentColor;padding:8px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
-      #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:16px;border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer}
+      #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
+      #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer;min-height:44px;touch-action:manipulation}
       body.dark #accountPanel{background:#37303a;color:#eee4ed}body.dark #accountPanel input{background:#29242b;color:#eee4ed}body.dark #accountPanel button{background:#78617a;color:#fff}
-      @media(max-width:600px){#accountPanel{top:8px;right:8px;width:calc(100vw - 16px)}#${BUTTON_ID}{right:10px;bottom:10px}}
+      @media(max-width:600px){#accountPanel{top:calc(8px + env(safe-area-inset-top));right:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px}#${BUTTON_ID}{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}}
     `;
     document.head.append(style);
   }
@@ -119,15 +119,20 @@
     syncTimer = setTimeout(() => pushData(userId).catch(error => message(`Ошибка синхронизации: ${error.message}`, true)), 900);
   }
 
-  async function syncOnLogin(user) {
+  async function syncOnLogin(user, reloadIfChanged = true) {
     message('Загружаем данные аккаунта…');
     const row = await getRow(user.id);
     if (row?.data && typeof row.data === 'object') {
-      applyingRemote = true;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(row.data));
-      applyingRemote = false;
+      const remote = JSON.stringify(row.data);
+      const local = localStorage.getItem(STORAGE_KEY);
       lastRemoteUpdate = row.updated_at || '';
-      location.reload();
+      if (remote !== local) {
+        applyingRemote = true;
+        localStorage.setItem(STORAGE_KEY, remote);
+        applyingRemote = false;
+        if (reloadIfChanged) location.reload();
+      }
+      message('Данные профиля загружены и синхронизированы.');
       return;
     }
     await pushData(user.id);
@@ -150,7 +155,7 @@
       }
       return message(error.message, true);
     }
-    try { await syncOnLogin(data.user); setSignedIn(data.user); }
+    try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
     catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
   }
 
@@ -159,14 +164,10 @@
     const password = document.querySelector('#accountPassword').value;
     if (!email || password.length < 6) return message('Укажите email и пароль минимум из 6 символов.', true);
     message('Создаём аккаунт…');
-    const { data, error } = await client.auth.signUp({
-      email,
-      password,
-      options: { emailRedirectTo: redirectUrl() }
-    });
+    const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl() } });
     if (error) return message(error.message, true);
     if (data.session && data.user) {
-      try { await syncOnLogin(data.user); setSignedIn(data.user); }
+      try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
       catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
     } else {
       document.querySelector('#accountResend').hidden = false;
@@ -195,10 +196,12 @@
     if (applyingRemote || document.hidden) return;
     const row = await getRow(userId);
     if (!row?.data || !row.updated_at || row.updated_at <= lastRemoteUpdate) return;
-    applyingRemote = true;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(row.data));
-    applyingRemote = false;
+    const remote = JSON.stringify(row.data);
     lastRemoteUpdate = row.updated_at;
+    if (remote === localStorage.getItem(STORAGE_KEY)) return;
+    applyingRemote = true;
+    localStorage.setItem(STORAGE_KEY, remote);
+    applyingRemote = false;
     location.reload();
   }
 

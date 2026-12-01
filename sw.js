@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-comic-v13';
+const CACHE_NAME = 'study-comic-v14';
 const ASSETS = ['./', './index.html', './styles.css', './comic-purple.css', './app.js', './lab-enhancements.js', './accounts.js', './icon.svg', './site.webmanifest'];
 
 self.addEventListener('install', event => {
@@ -12,7 +12,7 @@ self.addEventListener('activate', event => {
 async function addPageEnhancements(response) {
   if (!response || !response.ok) return response;
   const html = await response.text();
-  const scripts = '<script src="./lab-enhancements.js?v=1"></script><script src="./accounts.js?v=1"></script>';
+  const scripts = '<script src="./lab-enhancements.js?v=2"></script><script src="./accounts.js?v=2"></script>';
   const updated = html.includes('accounts.js') ? html : html.replace(/<\/body\s*>/i, `${scripts}</body>`);
   const headers = new Headers(response.headers);
   headers.delete('content-length');
