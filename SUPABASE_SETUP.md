@@ -36,7 +36,7 @@ create policy "Users can delete their own planner"
 
 ## Удаление аккаунта
 
-Функция позволяет удалить только аккаунт текущего пользователя. Запустите её в SQL Editor, если используете кнопку удаления аккаунта.
+Функция удаляет только аккаунт текущего пользователя. Запустите её в SQL Editor только если поддержка удаления нужна приложению.
 
 ```sql
 create or replace function public.delete_own_account()
@@ -59,7 +59,7 @@ grant execute on function public.delete_own_account() to authenticated;
 
 ## Сброс пароля
 
-Кнопка «Забыли пароль?» вызывает Supabase `resetPasswordForEmail` и отправляет письмо со ссылкой восстановления.
+Кнопка «Забыли пароль?» вызывает Supabase `resetPasswordForEmail`.
 
 В **Authentication → URL Configuration** добавьте:
 
@@ -70,4 +70,4 @@ grant execute on function public.delete_own_account() to authenticated;
 
 ## Изображение профиля
 
-Не записывайте base64 изображение в `user_metadata`: оно увеличивает размер JWT. Для аватаров используйте приватный bucket Supabase Storage и сохраняйте в metadata только URL/путь к объекту. Перед включением upload настройте политики Storage для владельца объекта.
+Не записывайте base64 изображение в `user_metadata`: оно увеличивает размер JWT. Для аватаров используйте Supabase Storage и сохраняйте в metadata только ссылку на объект.
