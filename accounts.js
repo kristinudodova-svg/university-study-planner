@@ -10,6 +10,7 @@
   let pollTimer;
   let lastRemoteUpdate = '';
   let applyingRemote = false;
+  let passwordRecovery = false;
 
   const redirectUrl = () => `${location.origin}${location.pathname}`;
   const loadSupabase = () => new Promise((resolve, reject) => {
@@ -25,7 +26,7 @@
     const style = document.createElement('style');
     style.textContent = `
       #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-danger{background:#a84e42!important;color:white!important}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
+      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-danger{background:#a84e42!important;color:white!important}#accountPanel .account-link{border:0;background:transparent;color:#7752a4;padding:4px 0;min-height:auto;text-decoration:underline}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
       #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer;min-height:44px;touch-action:manipulation}
       body.dark #accountPanel{background:#37303a;color:#eee4ed}body.dark #accountPanel input{background:#29242b;color:#eee4ed}body.dark #accountPanel button{background:#78617a;color:#fff}
       @media(max-width:600px){#accountPanel{top:calc(8px + env(safe-area-inset-top));right:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px}#${BUTTON_ID}{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}}
@@ -40,7 +41,6 @@
     button.type = 'button';
     button.textContent = 'Аккаунт';
     button.setAttribute('aria-controls', 'accountPanel');
-    button.setAttribute('aria-expanded', 'false');
 
     const panel = document.createElement('section');
     panel.id = 'accountPanel';
@@ -48,13 +48,14 @@
     panel.setAttribute('aria-label', 'Аккаунт и синхронизация');
     panel.innerHTML = `
       <button type="button" class="account-close" id="accountClose" aria-label="Закрыть">×</button>
-      <h2>Профиль и синхронизация</h2>
+      <h2 id="accountTitle">Профиль и синхронизация</h2>
       <p id="accountStatus">Подключаем аккаунты…</p>
       <form id="accountForm">
         <label>Email<input id="accountEmail" type="email" autocomplete="email" required></label>
-        <label>Пароль<input id="accountPassword" type="password" autocomplete="current-password" minlength="6" required></label>
+        <label id="accountPasswordLabel">Пароль<input id="accountPassword" type="password" autocomplete="current-password" minlength="6" required></label>
         <button class="account-primary" type="submit" id="accountSignIn">Войти</button>
         <button type="button" id="accountSignUp">Создать аккаунт</button>
+        <button type="button" class="account-link" id="accountForgot">Забыли пароль?</button>
         <button type="button" id="accountResend" hidden>Отправить письмо ещё раз</button>
       </form>
       <p id="accountMessage" role="status" aria-live="polite"></p>
@@ -63,16 +64,11 @@
     `;
     document.body.append(button, panel);
 
-    button.addEventListener('click', () => {
-      panel.hidden = !panel.hidden;
-      button.setAttribute('aria-expanded', String(!panel.hidden));
-    });
-    document.querySelector('#accountClose').addEventListener('click', () => {
-      panel.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-    });
+    button.addEventListener('click', () => { panel.hidden = !panel.hidden; });
+    document.querySelector('#accountClose').addEventListener('click', () => { panel.hidden = true; });
     document.querySelector('#accountForm').addEventListener('submit', signIn);
     document.querySelector('#accountSignUp').addEventListener('click', signUp);
+    document.querySelector('#accountForgot').addEventListener('click', requestPasswordReset);
     document.querySelector('#accountResend').addEventListener('click', resendConfirmation);
     document.querySelector('#accountSignOut').addEventListener('click', signOut);
     document.querySelector('#accountDelete').addEventListener('click', deleteAccount);
@@ -80,10 +76,7 @@
 
   function message(text, isError = false) {
     const element = document.querySelector('#accountMessage');
-    if (element) {
-      element.textContent = text;
-      element.style.color = isError ? '#b42318' : '';
-    }
+    if (element) { element.textContent = text; element.style.color = isError ? '#b42318' : ''; }
   }
 
   function setSignedIn(user) {
@@ -93,11 +86,13 @@
     const status = document.querySelector('#accountStatus');
     const button = document.querySelector(`#${BUTTON_ID}`);
     const resend = document.querySelector('#accountResend');
+    const forgot = document.querySelector('#accountForgot');
     if (!form || !signOutButton || !deleteButton || !status || !button) return;
     form.hidden = Boolean(user);
     signOutButton.hidden = !user;
     deleteButton.hidden = !user;
     if (resend) resend.hidden = true;
+    if (forgot) forgot.hidden = Boolean(user);
     status.textContent = user
       ? `Вошли как ${user.email}. Сохраняются: расписание, дисциплины и экзамены/зачёты.`
       : 'Войдите или создайте аккаунт для синхронизации данных.';
@@ -143,11 +138,12 @@
       return;
     }
     await pushData(user.id);
-    message('Готово! Локальные данные сохранены в профиле и будут доступны с других устройств.');
+    message('Готово! Локальные данные сохранены в профиле.');
   }
 
   async function signIn(event) {
     event.preventDefault();
+    if (passwordRecovery) return updatePassword();
     const email = document.querySelector('#accountEmail').value.trim();
     const password = document.querySelector('#accountPassword').value;
     message('Входим…');
@@ -186,6 +182,49 @@
     }
   }
 
+  async function requestPasswordReset() {
+    const email = document.querySelector('#accountEmail').value.trim();
+    if (!email) return message('Введите email, затем нажмите «Забыли пароль?».', true);
+    message('Отправляем письмо для сброса пароля…');
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+    if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
+    message('Если аккаунт существует, письмо для сброса пароля отправлено. Проверьте входящие и папку «Спам».');
+  }
+
+  async function updatePassword() {
+    const password = document.querySelector('#accountPassword').value;
+    if (password.length < 6) return message('Новый пароль должен содержать минимум 6 символов.', true);
+    message('Меняем пароль…');
+    const { error } = await client.auth.updateUser({ password });
+    if (error) return message(`Не удалось сменить пароль: ${error.message}`, true);
+    passwordRecovery = false;
+    history.replaceState({}, document.title, redirectUrl());
+    document.querySelector('#accountTitle').textContent = 'Профиль и синхронизация';
+    document.querySelector('#accountPasswordLabel').hidden = false;
+    document.querySelector('#accountPassword').autocomplete = 'current-password';
+    document.querySelector('#accountSignIn').textContent = 'Войти';
+    document.querySelector('#accountSignUp').hidden = false;
+    document.querySelector('#accountForgot').hidden = false;
+    message('Пароль успешно изменён. Теперь войдите с новым паролем.');
+    const { data: { session } } = await client.auth.getSession();
+    if (session?.user) await client.auth.signOut();
+  }
+
+  function startPasswordRecovery() {
+    passwordRecovery = true;
+    document.querySelector('#accountPanel').hidden = false;
+    document.querySelector('#accountTitle').textContent = 'Новый пароль';
+    document.querySelector('#accountStatus').textContent = 'Введите новый пароль для вашего аккаунта.';
+    document.querySelector('#accountPasswordLabel').hidden = false;
+    document.querySelector('#accountPassword').value = '';
+    document.querySelector('#accountPassword').autocomplete = 'new-password';
+    document.querySelector('#accountSignIn').textContent = 'Сохранить пароль';
+    document.querySelector('#accountSignUp').hidden = true;
+    document.querySelector('#accountForgot').hidden = true;
+    document.querySelector('#accountResend').hidden = true;
+    message('Ссылка для сброса подтверждена. Введите новый пароль.');
+  }
+
   async function resendConfirmation() {
     const email = document.querySelector('#accountEmail').value.trim();
     if (!email) return message('Сначала укажите email.', true);
@@ -207,18 +246,15 @@
     if (!client) return;
     if (!confirm('Удалить аккаунт навсегда вместе с расписанием, дисциплинами и сессиями?')) return;
     if (!confirm('Это действие необратимо. Подтвердите удаление ещё раз.')) return;
-
     message('Удаляем аккаунт и облачные данные…');
     const { error } = await client.rpc('delete_own_account');
     if (error) return message(`Не удалось удалить аккаунт: ${error.message}`, true);
-
     await client.auth.signOut().catch(() => {});
     clearInterval(pollTimer);
     window.__plannerSyncListening = false;
     localStorage.removeItem(STORAGE_KEY);
-    message('Аккаунт и все сохранённые данные удалены.');
     setSignedIn(null);
-    setTimeout(() => location.reload(), 700);
+    message('Аккаунт и все сохранённые данные удалены.');
   }
 
   async function pullIfNewer(userId) {
@@ -255,12 +291,12 @@
       if (error) throw error;
       setSignedIn(session?.user || null);
       if (session?.user) {
-        try { await syncOnLogin(session.user); }
-        catch (err) { message(`Ошибка синхронизации: ${err.message}`, true); }
         listenForLocalChanges(session.user.id);
+        try { await syncOnLogin(session.user); } catch (err) { message(`Ошибка синхронизации: ${err.message}`, true); }
       }
       client.auth.onAuthStateChange((event, sessionState) => {
-        if (event === 'SIGNED_IN' && sessionState?.user) {
+        if (event === 'PASSWORD_RECOVERY') startPasswordRecovery();
+        if (event === 'SIGNED_IN' && sessionState?.user && !passwordRecovery) {
           setSignedIn(sessionState.user);
           listenForLocalChanges(sessionState.user.id);
         }
