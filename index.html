@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c9adc1">
   <title>Учебный штаб</title>
-  <link rel="manifest" href="./site.webmanifest?v=14">
-  <link rel="icon" href="./icon.svg?v=14">
-  <link rel="stylesheet" href="./styles.css?v=14">
-  <link rel="stylesheet" href="./comic-purple.css?v=14">
+  <link rel="manifest" href="./site.webmanifest?v=16">
+  <link rel="icon" href="./icon.svg?v=16">
+  <link rel="stylesheet" href="./styles.css?v=16">
+  <link rel="stylesheet" href="./comic-purple.css?v=16">
   <style>
     /* Keep the planner usable even if an external stylesheet is temporarily unavailable. */
     body{margin:0;font:16px/1.45 system-ui,sans-serif;color:#342632;background:#eee5e9}
@@ -45,14 +45,14 @@
     </main>
   </div>
   <dialog id="timesModal"><form id="timesForm"><h2>Шаблон времени пар</h2><div id="timeRows"></div><button type="submit">Сохранить</button><button type="button" class="cancel">Отмена</button></form></dialog>
-  <dialog id="pairModal"><form id="pairForm"><h2>Учебная операция</h2><input type="hidden" id="pairId"><input type="hidden" id="pairNumber"><label>День<select id="pairDay" required></select></label><label>Пара<select id="pairNumberSelect" required></select></label><label>Неделя<select id="pairWeek"><option value="1">Неделя 1</option><option value="2">Неделя 2</option></select></label><label>Предмет<input id="pairName" list="names" required></label><label>Кабинет<input id="pairRoom"></label><label>Тип<select id="pairType"><option value="лекция">Лекция</option><option value="практика">Практика</option><option value="лаб">Лабораторная</option><option value="семинар">Семинар</option><option value="другое">Другое</option></select></label><button type="submit">Сохранить</button><button type="button" class="cancel">Отмена</button></form></dialog>
-  <dialog id="subjectModal"><form id="subjectForm"><h2>Дисциплина</h2><input type="hidden" id="subjectId"><label>Название<input id="subjectName" required></label><label>Преподаватель<input id="subjectTeacher"></label><label>Цвет<input id="subjectColor" type="color" value="#d6bfd0"></label><button type="submit">Сохранить</button><button type="button" class="cancel">Отмена</button></form></dialog>
-  <dialog id="sessionModal"><form id="sessionForm"><h2>Запись сессии</h2><label>Дисциплина<input id="sessionName" required></label><label>Дата<input id="sessionDate" type="date" required></label><button type="submit">Сохранить</button><button type="button" class="cancel">Отмена</button></form></dialog>
+  <dialog id="pairModal"><form id="pairForm"><h2>Учебная операция</h2><input type="hidden" id="pairId"><input type="hidden" id="pairNumber"><label>День<select id="pairDay" required></select></label><label>Пара<select id="pairNumberSelect" required></select></label><label>Неделя<select id="pairWeek"><option value="1">Неделя 1</option><option value="2">Неделя 2</option></select></label><label>Предмет<input id="pairName" list="names" required></label><label>Кабинет<input id="pairRoom"></label><label>Тип<select id="pairType"><option value="лекция">Лекция</option><option value="практика">Практика</option><option value="лаб">Лабораторная</option><option value="семинар">Семинар</option><option value="другое">Другое</option></select></label><button type="submit">Сохранить</button><button type="button" id="deletePair" hidden>Удалить пару</button><button type="button" class="cancel">Отмена</button></form></dialog>
+  <dialog id="subjectModal"><form id="subjectForm"><h2>Дисциплина</h2><input type="hidden" id="subjectId"><label>Название<input id="subjectName" required></label><label>Преподаватель<input id="subjectTeacher"></label><label>Цвет<input id="subjectColor" type="color" value="#d6bfd0"></label><button type="submit">Сохранить</button><button type="button" id="deleteSubject" hidden>Удалить дисциплину</button><button type="button" class="cancel">Отмена</button></form></dialog>
+  <dialog id="sessionModal"><form id="sessionForm"><h2>Запись сессии</h2><input type="hidden" id="sessionId"><label>Дисциплина<input id="sessionName" required></label><label>Дата<input id="sessionDate" type="date" required></label><button type="submit">Сохранить</button><button type="button" id="deleteSession" hidden>Удалить запись</button><button type="button" class="cancel">Отмена</button></form></dialog>
   <dialog id="detailModal"><div class="detail-head"><h2 id="detailTitle"></h2><button type="button" class="cancel" aria-label="Закрыть">×</button></div><div id="detailContent"></div></dialog>
-  <script src="./app.js?v=14"></script>
-  <script src="./lab-enhancements.js?v=14"></script>
-  <script src="./accounts.js?v=14"></script>
-  <script src="./profile-enhancements.js?v=14"></script>
+  <script src="./app.js?v=16"></script>
+  <script src="./lab-enhancements.js?v=16"></script>
+  <script src="./accounts.js?v=16"></script>
+  <script src="./profile-enhancements.js?v=16"></script>
   <script>if('serviceWorker'in navigator){navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))).catch(()=>{})}</script>
 </body>
 </html>

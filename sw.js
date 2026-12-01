@@ -1,4 +1,4 @@
-const CACHE_NAME = 'study-comic-v26';
+const CACHE_NAME = 'study-comic-v27';
 const ASSETS = ['./', './index.html', './styles.css', './comic-purple.css', './app.js', './accounts.js', './profile-enhancements.js', './icon.svg', './site.webmanifest'];
 const pageUrl = new URL('./index.html', self.location.href);
 
