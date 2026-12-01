@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#c9b894"><title>Учебный штаб</title>
-<link rel="manifest" href="site.webmanifest?v=10"><link rel="icon" href="icon.svg?v=10"><link rel="stylesheet" href="styles.css?v=10">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#c9adc1"><title>Учебный штаб</title>
+<link rel="manifest" href="site.webmanifest?v=11"><link rel="icon" href="icon.svg?v=11"><link rel="stylesheet" href="styles.css?v=11">
 <style>
 :root{--ink:#241e18;--paper:#e9dfc8;--paper2:#f5eedf;--yellow:#d9c58f;--red:#a84e42;--blue:#667d86;--cyan:#a8b7aa;--muted:#6d6659}body{background:#e9dfc8 radial-gradient(#382a1b22 .8px,transparent 1.2px);background-size:auto,5px 5px}.halftone{opacity:.09}.brand-badge{background:#a84e42}.nav.active,.nav:hover,.week.active{background:#d9c58f}.add,.primary{background:#a84e42}.hero-badge{background:#667d86}.day>strong{background:#d9c58f}.theme-toggle{background:#667d86}.subject-card,.session-card{background:#f5eedf}.cardpair{background:#f5eedf}.dialog-stamp{background:#d9c58f}.schedule-tools{display:flex;gap:8px;align-items:center}.time-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;align-items:end;border-bottom:1px dashed #aaa18e;padding:8px 0}.time-row strong{font-family:Impact,'Anton',sans-serif}.time-row label{margin:0}.schedule-note{margin:9px 0 0;color:var(--muted);font-size:12px}.dark{--paper:#292722;--paper2:#37352e;--ink:#f0e7d4;--muted:#c0b49a}.dark body,.dark .sidebar,.dark header,.dark .day,.dark .subject-card,.dark .session-card,.dark dialog{background:#37352e}.dark input,.dark select,.dark textarea{background:#24231f;color:#f0e7d4}@media(max-width:700px){.schedule-tools{width:100%;flex-wrap:wrap}.schedule-tools .add{flex:1}.time-row{grid-template-columns:1fr 1fr 1fr;gap:5px}}
 </style>
+<link rel="stylesheet" href="comic-purple.css?v=11">
 </head>
 <body>
 <div class="halftone" aria-hidden="true"></div>
@@ -19,5 +20,5 @@
 <dialog id="subjectModal"><form id="subjectForm"><span class="dialog-stamp">★</span><h2>Дисциплина</h2><input type="hidden" id="subjectId"><label>Название<input id="subjectName" required></label><label>Преподаватель<input id="subjectTeacher"></label><label>Цвет маркировки<input type="color" id="subjectColor" value="#667d86"></label><div class="actions"><button type="button" class="cancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>
 <dialog id="sessionModal"><form id="sessionForm"><span class="dialog-stamp">!</span><h2>Запись сессии</h2><input type="hidden" id="sessionId"><label>Дисциплина<input id="sessionName" list="names" required></label><div class="row"><label>Тип<select id="sessionType"><option>Экзамен</option><option>Зачёт</option><option>Консультация</option><option>Дедлайн</option></select></label><label>Дата<input type="date" id="sessionDate"></label></div><label>Время<input type="time" id="sessionTime"></label><label>Место или ссылка<input id="sessionRoom"></label><label>Заметка<textarea id="sessionNotes" rows="3"></textarea></label><div class="actions"><button type="button" class="cancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>
 <dialog id="detailModal"><div class="detail-head"><div><small>Досье дисциплины</small><h2 id="detailTitle"></h2></div><button type="button" class="cancel" id="closeDetail" aria-label="Закрыть">×</button></div><div id="detailContent"></div></dialog>
-<script src="app.js?v=10"></script><script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=10',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));</script>
+<script src="app.js?v=10"></script><script>if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=11',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));</script>
 </body></html>
