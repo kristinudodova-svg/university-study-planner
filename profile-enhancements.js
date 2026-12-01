@@ -93,7 +93,6 @@
       avatarElement.src = avatar;
     } else avatarElement?.remove();
 
-    // Once authenticated, hide the password-change controls completely.
     const passwordEditor = document.querySelector('#accountPasswordEditor');
     if (passwordEditor) passwordEditor.hidden = true;
     const forgot = document.querySelector('#accountForgot');
@@ -195,7 +194,6 @@
         return;
       }
 
-      // The reset link appears only after the third failed sign-in.
       if (passwordEditor) passwordEditor.hidden = true;
       if (forgotButton) forgotButton.hidden = true;
 
