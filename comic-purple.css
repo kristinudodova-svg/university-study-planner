@@ -1,12 +1,31 @@
-/* Muted violet-and-rose vintage comic palette. Loaded after the original theme overrides. */
+/* Muted violet-and-rose vintage comic palette. */
 :root{--ink:#342632;--paper:#eee5e9;--paper2:#f8f0f3;--yellow:#d6bfd0;--red:#a85f78;--blue:#77718d;--cyan:#b9a7bc;--muted:#716570;--line:#342632}
 body{background-color:#eee5e9!important;background-image:radial-gradient(#49344024 .8px,transparent 1.3px)!important;background-size:5px 5px!important;color:var(--ink)}
 .halftone{opacity:.12;background-image:radial-gradient(#382834 1px,transparent 1.35px);background-size:5px 5px}
 .sidebar,header,.day,.subject-card,.session-card{background-color:var(--paper2)!important}
-.brand-badge{background:var(--red)!important;color:#fff8f4}.nav.active,.nav:hover,.week.active,.day>strong,.dialog-stamp{background-color:var(--yellow)!important;color:var(--ink)}
-.add,.primary{background-color:var(--red)!important;color:#fff7f4}.hero-badge,.theme-toggle{background-color:var(--blue)!important;color:#fff8f6}.cardpair{background-color:#f7edf0!important}.subject-card,.session-card{box-shadow:6px 6px 0 #9c829e!important;border-color:var(--ink)}.session-card{box-shadow:6px 6px 0 var(--red)!important}
+.brand-badge{background:var(--red)!important;color:#fff8f4}
+.nav.active,.nav:hover,.week.active,.day>strong,.dialog-stamp{background-color:var(--yellow)!important;color:var(--ink)}
+.add,.primary{background-color:var(--red)!important;color:#fff7f4}
+.hero-badge,.theme-toggle{background-color:var(--blue)!important;color:#fff8f6}
+.cardpair{background-color:#f7edf0!important}
+.subject-card,.session-card{box-shadow:6px 6px 0 #9c829e!important;border-color:var(--ink)}
+.session-card{box-shadow:6px 6px 0 var(--red)!important}
 .week,.nav.active,.nav:hover,.add,.primary,.theme-toggle,.small,.cancel,.hero-badge,.brand-badge,.day,.subject-card,.session-card,.cardpair,dialog{border-color:var(--ink)}
-input,select,textarea{border-color:var(--ink)}.schedule-note,.hint{color:var(--muted)}
+input,select,textarea{border-color:var(--ink)}
+.schedule-note,.hint{color:var(--muted)}
+/* Distinct, high-contrast fills for each lesson format. */
+.cardpair.lecture{background:#e2d9ec!important}
+.cardpair.practice{background:#d9e8dc!important}
+.cardpair.lab{background:#d8e8f0!important}
+.cardpair.seminar{background:#f2dfc8!important}
+.cardpair.consultation{background:#f0dce2!important}
+/* Dedicated colors for physical education and any other/unspecified lesson type. */
+.cardpair.physical{background:#d7e8e3!important}
+.cardpair.other{background:#eee1c8!important}
+.cardpair .type-label{border-color:var(--ink)!important;font-weight:800}
 body.dark{--ink:#eee4ed;--paper:#29242b;--paper2:#37303a;--yellow:#78617a;--red:#bd7a90;--blue:#77718d;--cyan:#9a829d;--muted:#c4b5c5;--line:#eee4ed;background-color:#29242b!important;background-image:radial-gradient(#e9d8e826 .8px,transparent 1.3px)!important;color:var(--ink)}
-body.dark .sidebar,body.dark header,body.dark .day,body.dark .subject-card,body.dark .session-card,body.dark dialog{background-color:#37303a!important;color:var(--ink)}body.dark .cardpair{background:#403541!important;color:var(--ink)}body.dark input,body.dark select,body.dark textarea{background:#29242b!important;color:var(--ink)}body.dark .slot.empty::after{color:#c4b5c5}
+body.dark .sidebar,body.dark header,body.dark .day,body.dark .subject-card,body.dark .session-card,body.dark dialog{background-color:#37303a!important;color:var(--ink)}
+body.dark .cardpair{background:#403541!important;color:var(--ink)}
+body.dark .cardpair.lecture{background:#55445f!important}body.dark .cardpair.practice{background:#3e5948!important}body.dark .cardpair.lab{background:#3e5662!important}body.dark .cardpair.seminar{background:#66513c!important}body.dark .cardpair.consultation{background:#654653!important}body.dark .cardpair.physical{background:#38574f!important}body.dark .cardpair.other{background:#62553e!important}
+body.dark input,body.dark select,body.dark textarea{background:#29242b!important;color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){.nav,.add,.primary,.week,.small,.cancel,.theme-toggle{transition:transform .08s ease,box-shadow .08s ease}.nav:active,.add:active,.primary:active,.week:active,.small:active,.cancel:active,.theme-toggle:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}}
