@@ -10,7 +10,7 @@
   let pollTimer;
   let lastRemoteUpdate = '';
   let applyingRemote = false;
-  let passwordRecovery = false;
+  let recoveryMode = false;
 
   const redirectUrl = () => `${location.origin}${location.pathname}`;
   const loadSupabase = () => new Promise((resolve, reject) => {
@@ -25,13 +25,29 @@
   function addStyles() {
     const style = document.createElement('style');
     style.textContent = `
-      #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px;touch-action:manipulation}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-danger{background:#a84e42!important;color:white!important}#accountPanel .account-link{border:0;background:transparent;color:#7752a4;padding:4px 0;min-height:auto;text-decoration:underline}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountStatus{font-size:12px;opacity:.8}
-      #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer;min-height:44px;touch-action:manipulation}
+      #accountPanel{position:fixed;z-index:1000;right:16px;top:16px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;padding:16px;background:var(--paper2,#f8f0f3);color:var(--ink,#342632);border:3px solid currentColor;box-shadow:6px 6px 0 #9c829e;font:600 14px 'DM Sans',sans-serif}
+      #accountPanel[hidden]{display:none}#accountPanel h2{margin:0 0 10px;font:22px Anton,sans-serif;text-transform:uppercase}#accountPanel p{margin:8px 0}#accountPanel label{display:block;margin:9px 0;font-weight:700}#accountPanel input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:9px;border:2px solid currentColor;background:white;color:#222;font-size:16px}#accountPanel button{border:2px solid currentColor;padding:9px 10px;margin:5px 5px 0 0;background:#d6bfd0;color:#342632;font-weight:800;cursor:pointer;min-height:42px}#accountPanel .account-primary{background:#a85f78;color:white}#accountPanel .account-danger{background:#a84e42!important;color:white!important}#accountPanel .account-link{border:0;background:transparent;color:#7752a4;padding:4px 0;text-decoration:underline}#accountPanel .account-close{float:right}#accountMessage{min-height:20px;overflow-wrap:anywhere}#accountPasswordEditor[hidden]{display:none}#accountPasswordEditor{margin-top:12px;padding-top:10px;border-top:2px solid currentColor}
+      #accountToast{position:fixed;z-index:1200;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:12px 18px;border:3px solid #342632;background:#d9c58f;color:#342632;box-shadow:5px 5px 0 #342632;font-weight:900;text-align:center}
+      #${BUTTON_ID}{position:fixed;z-index:999;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));border:3px solid var(--ink,#342632);padding:10px 14px;background:var(--yellow,#d6bfd0);color:var(--ink,#342632);box-shadow:4px 4px 0 var(--ink,#342632);font-weight:900;cursor:pointer;min-height:44px}
       body.dark #accountPanel{background:#37303a;color:#eee4ed}body.dark #accountPanel input{background:#29242b;color:#eee4ed}body.dark #accountPanel button{background:#78617a;color:#fff}
       @media(max-width:600px){#accountPanel{top:calc(8px + env(safe-area-inset-top));right:8px;width:calc(100vw - 16px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:14px}#${BUTTON_ID}{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}}
     `;
     document.head.append(style);
+  }
+
+  function showToast(text) {
+    let toast = document.querySelector('#accountToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'accountToast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      document.body.append(toast);
+    }
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(toast.hideTimer);
+    toast.hideTimer = setTimeout(() => { toast.hidden = true; }, 6000);
   }
 
   function addUI() {
@@ -40,12 +56,10 @@
     button.id = BUTTON_ID;
     button.type = 'button';
     button.textContent = 'Аккаунт';
-    button.setAttribute('aria-controls', 'accountPanel');
 
     const panel = document.createElement('section');
     panel.id = 'accountPanel';
     panel.hidden = true;
-    panel.setAttribute('aria-label', 'Аккаунт и синхронизация');
     panel.innerHTML = `
       <button type="button" class="account-close" id="accountClose" aria-label="Закрыть">×</button>
       <h2 id="accountTitle">Профиль и синхронизация</h2>
@@ -58,6 +72,11 @@
         <button type="button" class="account-link" id="accountForgot">Забыли пароль?</button>
         <button type="button" id="accountResend" hidden>Отправить письмо ещё раз</button>
       </form>
+      <div id="accountPasswordEditor" hidden>
+        <h3>Сменить пароль</h3>
+        <label>Новый пароль<input id="accountNewPassword" type="password" autocomplete="new-password" minlength="6"></label>
+        <button type="button" class="account-primary" id="accountChangePassword">Сохранить новый пароль</button>
+      </div>
       <p id="accountMessage" role="status" aria-live="polite"></p>
       <button type="button" id="accountSignOut" hidden>Выйти</button>
       <button type="button" class="account-danger" id="accountDelete" hidden>Удалить аккаунт</button>
@@ -72,6 +91,7 @@
     document.querySelector('#accountResend').addEventListener('click', resendConfirmation);
     document.querySelector('#accountSignOut').addEventListener('click', signOut);
     document.querySelector('#accountDelete').addEventListener('click', deleteAccount);
+    document.querySelector('#accountChangePassword').addEventListener('click', changePassword);
   }
 
   function message(text, isError = false) {
@@ -83,18 +103,16 @@
     const form = document.querySelector('#accountForm');
     const signOutButton = document.querySelector('#accountSignOut');
     const deleteButton = document.querySelector('#accountDelete');
+    const passwordEditor = document.querySelector('#accountPasswordEditor');
     const status = document.querySelector('#accountStatus');
     const button = document.querySelector(`#${BUTTON_ID}`);
-    const resend = document.querySelector('#accountResend');
-    const forgot = document.querySelector('#accountForgot');
     if (!form || !signOutButton || !deleteButton || !status || !button) return;
     form.hidden = Boolean(user);
     signOutButton.hidden = !user;
     deleteButton.hidden = !user;
-    if (resend) resend.hidden = true;
-    if (forgot) forgot.hidden = Boolean(user);
+    passwordEditor.hidden = !user;
     status.textContent = user
-      ? `Вошли как ${user.email}. Сохраняются: расписание, дисциплины и экзамены/зачёты.`
+      ? `Вошли как ${user.email}. Сохраняются расписание, дисциплины и экзамены/зачёты.`
       : 'Войдите или создайте аккаунт для синхронизации данных.';
     button.textContent = user ? 'Мой профиль' : 'Аккаунт';
   }
@@ -108,8 +126,7 @@
   async function pushData(userId) {
     if (applyingRemote || !userId) return;
     let data;
-    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
-    catch { return; }
+    try { data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return; }
     const now = new Date().toISOString();
     const { error } = await client.from('planner_data').upsert({ user_id: userId, data, updated_at: now }, { onConflict: 'user_id' });
     if (error) throw error;
@@ -126,6 +143,7 @@
     const row = await getRow(user.id);
     if (row?.data && typeof row.data === 'object') {
       const remote = JSON.stringify(row.data);
+      lastRemoteUpdate = row.updated_at || '';
       if (remote !== localStorage.getItem(STORAGE_KEY)) {
         applyingRemote = true;
         localStorage.setItem(STORAGE_KEY, remote);
@@ -133,17 +151,16 @@
         location.reload();
         return;
       }
-      lastRemoteUpdate = row.updated_at || '';
-      message('Данные профиля загружены: расписание, дисциплины и сессия.');
+      message('Данные профиля загружены.');
       return;
     }
     await pushData(user.id);
-    message('Готово! Локальные данные сохранены в профиле.');
+    message('Локальные данные сохранены в профиле.');
   }
 
   async function signIn(event) {
     event.preventDefault();
-    if (passwordRecovery) return updatePassword();
+    if (recoveryMode) return updatePasswordFromRecovery();
     const email = document.querySelector('#accountEmail').value.trim();
     const password = document.querySelector('#accountPassword').value;
     message('Входим…');
@@ -156,11 +173,8 @@
       } else message(error.message, true);
       return;
     }
-    try {
-      await syncOnLogin(data.user);
-      setSignedIn(data.user);
-      listenForLocalChanges(data.user.id);
-    } catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
+    try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
+    catch (err) { message(`Не удалось загрузить данные: ${err.message}`, true); }
   }
 
   async function signUp() {
@@ -171,58 +185,12 @@
     const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirectUrl() } });
     if (error) return message(error.message, true);
     if (data.session && data.user) {
-      try {
-        await syncOnLogin(data.user);
-        setSignedIn(data.user);
-        listenForLocalChanges(data.user.id);
-      } catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
+      try { await syncOnLogin(data.user); setSignedIn(data.user); listenForLocalChanges(data.user.id); }
+      catch (err) { message(`Аккаунт создан, ошибка синхронизации: ${err.message}`, true); }
     } else {
       document.querySelector('#accountResend').hidden = false;
       message('Письмо подтверждения отправлено. Проверьте входящие и папку «Спам».');
     }
-  }
-
-  async function requestPasswordReset() {
-    const email = document.querySelector('#accountEmail').value.trim();
-    if (!email) return message('Введите email, затем нажмите «Забыли пароль?».', true);
-    message('Отправляем письмо для сброса пароля…');
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
-    if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
-    message('Если аккаунт существует, письмо для сброса пароля отправлено. Проверьте входящие и папку «Спам».');
-  }
-
-  async function updatePassword() {
-    const password = document.querySelector('#accountPassword').value;
-    if (password.length < 6) return message('Новый пароль должен содержать минимум 6 символов.', true);
-    message('Меняем пароль…');
-    const { error } = await client.auth.updateUser({ password });
-    if (error) return message(`Не удалось сменить пароль: ${error.message}`, true);
-    passwordRecovery = false;
-    history.replaceState({}, document.title, redirectUrl());
-    document.querySelector('#accountTitle').textContent = 'Профиль и синхронизация';
-    document.querySelector('#accountPasswordLabel').hidden = false;
-    document.querySelector('#accountPassword').autocomplete = 'current-password';
-    document.querySelector('#accountSignIn').textContent = 'Войти';
-    document.querySelector('#accountSignUp').hidden = false;
-    document.querySelector('#accountForgot').hidden = false;
-    message('Пароль успешно изменён. Теперь войдите с новым паролем.');
-    const { data: { session } } = await client.auth.getSession();
-    if (session?.user) await client.auth.signOut();
-  }
-
-  function startPasswordRecovery() {
-    passwordRecovery = true;
-    document.querySelector('#accountPanel').hidden = false;
-    document.querySelector('#accountTitle').textContent = 'Новый пароль';
-    document.querySelector('#accountStatus').textContent = 'Введите новый пароль для вашего аккаунта.';
-    document.querySelector('#accountPasswordLabel').hidden = false;
-    document.querySelector('#accountPassword').value = '';
-    document.querySelector('#accountPassword').autocomplete = 'new-password';
-    document.querySelector('#accountSignIn').textContent = 'Сохранить пароль';
-    document.querySelector('#accountSignUp').hidden = true;
-    document.querySelector('#accountForgot').hidden = true;
-    document.querySelector('#accountResend').hidden = true;
-    message('Ссылка для сброса подтверждена. Введите новый пароль.');
   }
 
   async function resendConfirmation() {
@@ -231,6 +199,57 @@
     const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectUrl() } });
     if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
     message('Письмо отправлено повторно. Проверьте входящие и папку «Спам».');
+  }
+
+  async function requestPasswordReset() {
+    const email = document.querySelector('#accountEmail').value.trim();
+    if (!email) return message('Введите email, затем нажмите «Забыли пароль?».', true);
+    message('Отправляем письмо для сброса пароля…');
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirectUrl() });
+    if (error) return message(`Не удалось отправить письмо: ${error.message}`, true);
+    message('Письмо для сброса пароля отправлено. Проверьте входящие и папку «Спам».');
+  }
+
+  async function changePassword() {
+    const password = document.querySelector('#accountNewPassword').value;
+    if (password.length < 6) return message('Новый пароль должен содержать минимум 6 символов.', true);
+    message('Сохраняем новый пароль…');
+    const { error } = await client.auth.updateUser({ password });
+    if (error) return message(`Не удалось сменить пароль: ${error.message}`, true);
+    document.querySelector('#accountNewPassword').value = '';
+    message('Новый пароль сохранён.');
+  }
+
+  async function updatePasswordFromRecovery() {
+    const password = document.querySelector('#accountPassword').value;
+    if (password.length < 6) return message('Новый пароль должен содержать минимум 6 символов.', true);
+    const { error } = await client.auth.updateUser({ password });
+    if (error) return message(`Не удалось сменить пароль: ${error.message}`, true);
+    recoveryMode = false;
+    history.replaceState({}, document.title, redirectUrl());
+    document.querySelector('#accountTitle').textContent = 'Профиль и синхронизация';
+    document.querySelector('#accountPasswordLabel').hidden = false;
+    document.querySelector('#accountPassword').autocomplete = 'current-password';
+    document.querySelector('#accountSignIn').textContent = 'Войти';
+    document.querySelector('#accountSignUp').hidden = false;
+    document.querySelector('#accountForgot').hidden = false;
+    message('Пароль успешно изменён. Теперь войдите с новым паролем.');
+    await client.auth.signOut();
+  }
+
+  function enterRecoveryMode() {
+    recoveryMode = true;
+    document.querySelector('#accountPanel').hidden = false;
+    document.querySelector('#accountTitle').textContent = 'Новый пароль';
+    document.querySelector('#accountStatus').textContent = 'Введите новый пароль для аккаунта.';
+    document.querySelector('#accountPasswordLabel').hidden = false;
+    document.querySelector('#accountPassword').value = '';
+    document.querySelector('#accountPassword').autocomplete = 'new-password';
+    document.querySelector('#accountSignIn').textContent = 'Сохранить пароль';
+    document.querySelector('#accountSignUp').hidden = true;
+    document.querySelector('#accountForgot').hidden = true;
+    document.querySelector('#accountResend').hidden = true;
+    message('Ссылка подтверждена. Введите новый пароль.');
   }
 
   async function signOut() {
@@ -243,18 +262,13 @@
   }
 
   async function deleteAccount() {
-    if (!client) return;
-    if (!confirm('Удалить аккаунт навсегда вместе с расписанием, дисциплинами и сессиями?')) return;
-    if (!confirm('Это действие необратимо. Подтвердите удаление ещё раз.')) return;
-    message('Удаляем аккаунт и облачные данные…');
+    if (!confirm('Удалить аккаунт и все сохранённые данные навсегда?')) return;
+    message('Удаляем аккаунт…');
     const { error } = await client.rpc('delete_own_account');
     if (error) return message(`Не удалось удалить аккаунт: ${error.message}`, true);
     await client.auth.signOut().catch(() => {});
-    clearInterval(pollTimer);
-    window.__plannerSyncListening = false;
     localStorage.removeItem(STORAGE_KEY);
-    setSignedIn(null);
-    message('Аккаунт и все сохранённые данные удалены.');
+    location.reload();
   }
 
   async function pullIfNewer(userId) {
@@ -282,8 +296,17 @@
     window.addEventListener('focus', () => pullIfNewer(userId).catch(error => message(error.message, true)));
   }
 
+  function detectEmailConfirmation() {
+    const text = `${location.search || ''}${location.hash || ''}`.toLowerCase();
+    if (text.includes('type=signup') || text.includes('confirmation') || text.includes('confirmed=true')) {
+      showToast('✓ Почта подтверждена');
+      history.replaceState({}, document.title, redirectUrl());
+    }
+  }
+
   async function init() {
     addUI();
+    detectEmailConfirmation();
     try {
       const sdk = await loadSupabase();
       client = sdk.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
@@ -295,10 +318,17 @@
         try { await syncOnLogin(session.user); } catch (err) { message(`Ошибка синхронизации: ${err.message}`, true); }
       }
       client.auth.onAuthStateChange((event, sessionState) => {
-        if (event === 'PASSWORD_RECOVERY') startPasswordRecovery();
-        if (event === 'SIGNED_IN' && sessionState?.user && !passwordRecovery) {
+        if (event === 'PASSWORD_RECOVERY') enterRecoveryMode();
+        if (event === 'SIGNED_IN' && sessionState?.user && !recoveryMode) {
           setSignedIn(sessionState.user);
           listenForLocalChanges(sessionState.user.id);
+          if (sessionState.user.email_confirmed_at) {
+            const marker = `email-confirmed:${sessionState.user.id}`;
+            if (!sessionStorage.getItem(marker)) {
+              sessionStorage.setItem(marker, '1');
+              showToast('✓ Почта подтверждена');
+            }
+          }
         }
         if (event === 'SIGNED_OUT') setSignedIn(null);
       });
